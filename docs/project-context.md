@@ -114,6 +114,9 @@ All numbers in the demo are live, never illustrative.
 
 ## Verified API facts (13 Dec 2026)
 
+- **Minute OHLCV for execution prices (13 Dec):** `/onchain/networks/solana/pools/{pool}/ohlcv/minute?before_timestamp=&limit=5&token={mint}&currency=usd` returned candles for USDT and USDC around a real swap (12 Dec 20:05 UTC). Closes were 1.00047 and 1.00052. `before_timestamp` is inclusive, so pass the swap minute start minus 1.
+- **Solana RPC `getTransaction`** (jsonParsed, maxSupportedTransactionVersion 0) gives pre and post token balances with owner, enough to compute the actual fill. It returns null for a few seconds after confirmation.
+
 - **Base URL and auth:** `https://pro-api.coingecko.com/api/v3`, header `x-cg-pro-api-key`. The ping test returned 200.
 - **Wallet PnL works on Solana.**
   - Request: `GET /onchain/wallets/{address}/pnl?networks=solana`. This is an Analyst-plan-and-above endpoint.

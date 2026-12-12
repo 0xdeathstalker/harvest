@@ -2,11 +2,14 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import type { IncomingMessage } from "node:http";
 import { findLosers, findTwins } from "./harvest.ts";
-import { quoteHarvest, buildSwapTx, amountFromPercent, PERCENTS } from "./swap.ts";
-import { txStatus } from "./solana.ts";
+import { quoteHarvest, buildSwapTx, amountFromPercent, PERCENTS, tokenMarket } from "./swap.ts";
+import { txStatus, getTransaction } from "./solana.ts";
+import { fillFromTx, priceAt, buildRecord, detectSwapMints } from "./record.ts";
+import { minuteCandlesBefore, walletPnl } from "./coingecko.ts";
 
 const BASE58_ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const COIN_ID = /^[a-z0-9-]{1,100}$/;
+const SIGNATURE = /^[1-9A-HJ-NP-Za-km-z]{64,90}$/;
 const MAX_BODY = 64 * 1024;
 
 async function readBody(req: IncomingMessage): Promise<string> {
@@ -67,8 +70,49 @@ const server = createServer(async (req, res) => {
 
     if (url.pathname === "/api/tx-status") {
       const signature = q.get("signature") ?? "";
-      if (!/^[1-9A-HJ-NP-Za-km-z]{64,90}$/.test(signature)) return send(400, { error: "Invalid signature" });
+      if (!SIGNATURE.test(signature)) return send(400, { error: "Invalid signature" });
       return send(200, await txStatus(signature));
+    }
+
+    if (url.pathname === "/api/fill") {
+      const signature = q.get("signature") ?? "";
+      const wallet = q.get("wallet") ?? "";
+      let inMint = q.get("inMint") ?? "";
+      let outMint = q.get("outMint") ?? "";
+      if (!SIGNATURE.test(signature)) return send(400, { error: "Invalid signature" });
+      // inMint/outMint are optional: omitted = detect from the transaction (importing a past swap)
+      if (![wallet, ...(inMint || outMint ? [inMint, outMint] : [])].every((a) => BASE58_ADDRESS.test(a))) return send(400, { error: "Invalid address" });
+      const tx = await getTransaction(signature);
+      if (!tx) return send(409, { error: "Transaction not found yet; retry shortly" });
+      if (!inMint) {
+        const detected = detectSwapMints(tx, wallet);
+        if (!detected) return send(422, { error: "Not a single-token swap for this wallet" });
+        ({ inMint, outMint } = detected);
+      }
+      let fill;
+      try {
+        fill = fillFromTx(tx, wallet, inMint, outMint);
+      } catch (e) {
+        return send(422, { error: (e as Error).message });
+      }
+      const [inM, outM, inCandles, outCandles, pnl] = await Promise.all([
+        tokenMarket(inMint), tokenMarket(outMint),
+        minuteCandlesBefore(inMint, fill.blockTime), minuteCandlesBefore(outMint, fill.blockTime),
+        walletPnl(wallet),
+      ]);
+      const avgBuy = pnl.tokens.find((t) => t.mint === inMint)?.avgBuyUsd ?? null;
+      const record = buildRecord(
+        signature, wallet, fill,
+        { mint: inMint, symbol: inM.symbol, priceUsd: priceAt(inCandles, fill.blockTime) },
+        { mint: outMint, symbol: outM.symbol, priceUsd: priceAt(outCandles, fill.blockTime) },
+        avgBuy,
+      );
+      return send(200, { record, attribution: "Data by Coingecko API" });
+    }
+
+    if (url.pathname === "/csv.js") {
+      res.writeHead(200, { "content-type": "text/javascript; charset=utf-8" });
+      return res.end(await readFile("public/csv.js"));
     }
 
     if (url.pathname === "/") {

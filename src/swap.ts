@@ -46,7 +46,7 @@ async function tokenSafety(mint: string): Promise<Safety> {
   };
 }
 
-async function tokenMarket(mint: string): Promise<{ priceUsd: number; decimals: number; symbol: string }> {
+export async function tokenMarket(mint: string): Promise<{ priceUsd: number; decimals: number; symbol: string }> {
   const a = (await cgGet(`/onchain/networks/solana/tokens/${mint}`, 30)).data?.attributes ?? {};
   if (a.price_usd == null || a.decimals == null) throw new Error(`No CoinGecko price for ${mint}`);
   return { priceUsd: Number(a.price_usd), decimals: Number(a.decimals), symbol: a.symbol };

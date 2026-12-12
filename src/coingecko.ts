@@ -142,3 +142,15 @@ export async function dailyCloses(mint: string, days = 31): Promise<[number, num
   const list: number[][] = json.data?.attributes?.ohlcv_list ?? [];
   return list.map((c) => [c[0], c[4]] as [number, number]).reverse();
 }
+
+// 1-minute candles [t, o, h, l, c, v] for `mint` on its top pool, ending before the minute of `ts`.
+export async function minuteCandlesBefore(mint: string, ts: number, limit = 5): Promise<number[][]> {
+  const pool = await topPool(mint);
+  if (!pool) return [];
+  const before = ts - (ts % 60) - 1; // before_timestamp is inclusive; exclude the swap's own minute
+  const json = await cgGet(
+    `/onchain/networks/solana/pools/${pool.address}/ohlcv/minute?before_timestamp=${before}&limit=${limit}&token=${mint}&currency=usd`,
+    DAY, // a past minute never changes
+  );
+  return json.data?.attributes?.ohlcv_list ?? [];
+}

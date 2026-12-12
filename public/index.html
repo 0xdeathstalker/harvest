@@ -55,6 +55,19 @@
     <p id="trade-status" role="status"></p>
   </section>
 
+  <section id="log">
+    <h2>Harvest log</h2>
+    <p class="muted note">Each record uses the amounts actually swapped onchain and the CoinGecko price in the minute before the swap. Cost basis is CoinGecko's average buy price.</p>
+    <div id="records"><p class="muted">No harvests yet.</p></div>
+    <p><button id="download" disabled>Download CSV</button></p>
+    <form id="import">
+      <label for="import-sig">Add a past swap by transaction signature</label><br>
+      <input id="import-sig" autocomplete="off" spellcheck="false" style="width:28rem;max-width:100%">
+      <button type="submit">Add</button>
+    </form>
+    <p id="log-status" role="status" class="muted"></p>
+  </section>
+
   <footer class="muted">
     <p><strong>Estimate, not tax advice. Check your jurisdiction.</strong> Losses come from CoinGecko wallet PnL (average buy price vs current price). Swaps route through Jupiter and are signed only in your wallet.</p>
     <p>Data by <a href="https://www.coingecko.com/en/api">Coingecko API</a>.</p>
@@ -63,6 +76,7 @@
   <script type="module">
     // Pinned version from esm.sh (no bundler). Phantom simulates and shows the tx before approval; self-host post-hackathon.
     import { VersionedTransaction } from "https://esm.sh/@solana/web3.js@1.98.0";
+    import { toCsv } from "/csv.js";
 
     const $ = (id) => document.getElementById(id);
     const usd = (v) => v == null ? "—" : v.toLocaleString(undefined, { style: "currency", currency: "USD", maximumFractionDigits: 2 });
@@ -74,7 +88,8 @@
     let twinsByRow = {};   // row index -> /api/twins response
     let trade = null;      // { loser, twin, quote }
     let connected = null;  // connected wallet public key (string)
-    window.harvests = [];  // confirmed swaps this session (used by the CSV export, plan 003)
+    let records = [];      // harvest records this session (from /api/fill)
+    let exported = true;   // false while there are records not yet downloaded
 
     $("connect").onclick = async () => {
       if (!provider()) return ($("status").textContent = "No Phantom wallet found. Paste an address instead (read-only).");
@@ -184,8 +199,9 @@
         const status = await waitForConfirmation(signature);
         if (status.failed) throw new Error("Transaction failed onchain: " + JSON.stringify(status.error));
         if (status.status === "pending") return ($("trade-status").innerHTML = `Not confirmed within 90s; check ${link}.`);
-        window.harvests.push({ signature, confirmedAt: Math.floor(Date.now() / 1000), loser: trade.loser, twin: trade.twin, quote: q });
-        $("trade-status").innerHTML = `<span class="ok">Harvested.</span> ${link}`;
+        $("trade-status").innerHTML = `<span class="ok">Harvested.</span> ${link} Building your record…`;
+        await addRecord(signature, connected, trade.loser.mint, trade.twin.mint);
+        $("trade-status").innerHTML = `<span class="ok">Harvested.</span> ${link} Record added to the log below.`;
       } catch (e) {
         $("trade-status").innerHTML = `<span class="bad">${esc(e.message)}</span>`;
         updateSign();
@@ -200,6 +216,74 @@
       }
       return { status: "pending", failed: false };
     }
+
+    // Fetch the record for a confirmed swap; the RPC may not have the tx for a few seconds (409).
+    async function addRecord(signature, wallet, inMint, outMint) {
+      if (records.some((r) => r.signature === signature)) return;
+      const params = new URLSearchParams({ signature, wallet });
+      if (inMint) (params.set("inMint", inMint), params.set("outMint", outMint));
+      for (let i = 0; i < 12; i++) {
+        const res = await fetch("/api/fill?" + params);
+        const body = await res.json();
+        if (res.ok) {
+          records.push(body.record);
+          exported = false;
+          return renderRecords();
+        }
+        if (res.status !== 409) throw new Error(body.error);
+        await new Promise((r) => setTimeout(r, 5000));
+      }
+      throw new Error("Transaction not found after 60s; add it later by signature.");
+    }
+
+    function renderRecords() {
+      $("download").disabled = !records.length;
+      if (!records.length) return;
+      const total = records.reduce((s, r) => s + (r.realised_pnl_usd ?? 0), 0);
+      $("records").innerHTML = `
+        <table>
+          <thead><tr><th>Date (UTC)</th><th>Sold</th><th>Received</th><th>Proceeds</th><th>Cost basis</th><th>Realised PnL</th></tr></thead>
+          <tbody>${records.map((r) => `
+            <tr>
+              <td><a href="https://solscan.io/tx/${esc(r.signature)}" target="_blank" rel="noopener">${esc(r.date_utc.slice(0, 16).replace("T", " "))}</a></td>
+              <td>${num(r.sold_amount)} ${esc(r.sold_symbol)}</td>
+              <td>${num(r.received_amount)} ${esc(r.received_symbol)}</td>
+              <td>${usd(r.proceeds_usd)}</td>
+              <td>${usd(r.cost_basis_usd)}</td>
+              <td class="${(r.realised_pnl_usd ?? 0) < 0 ? "bad" : "ok"}">${usd(r.realised_pnl_usd)}${r.notes.includes("No ") ? '<br><span class="muted note">' + esc(r.notes) + '</span>' : ""}</td>
+            </tr>`).join("")}</tbody>
+        </table>
+        <p>Total realised: <strong class="${total < 0 ? "bad" : "ok"}">${usd(total)}</strong> <span class="muted note">estimate, not tax advice</span></p>`;
+    }
+
+    $("download").onclick = () => {
+      const wallet = records[0].wallet;
+      const csv = toCsv(records, { wallet, generatedAt: new Date().toISOString() });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+      a.download = `harvest-${wallet.slice(0, 4)}-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      exported = true;
+    };
+
+    $("import").onsubmit = async (e) => {
+      e.preventDefault();
+      const wallet = connected ?? data?.wallet ?? $("wallet").value.trim();
+      if (!wallet) return ($("log-status").textContent = "Enter or connect the wallet first.");
+      $("log-status").textContent = "Reading the transaction…";
+      try {
+        await addRecord($("import-sig").value.trim(), wallet);
+        $("log-status").textContent = "Added.";
+        $("import-sig").value = "";
+      } catch (err) {
+        $("log-status").textContent = "Error: " + err.message;
+      }
+    };
+
+    window.addEventListener("beforeunload", (e) => {
+      if (!exported) e.preventDefault(); // browser shows its "leave site?" prompt
+    });
 
     document.querySelectorAll("input[name=pct]").forEach((r) => (r.onchange = getQuote));
     $("override").onchange = updateSign;

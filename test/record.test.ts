@@ -1,0 +1,83 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { fillFromTx, priceAt, buildRecord, detectSwapMints, WSOL } from "../src/record.ts";
+import { csvField, toCsv } from "../public/csv.js";
+
+const W = "Wa11et1111111111111111111111111111111111111";
+const PNUT = "2qEHjDLDLbuBgRYvsxhc5D6uDWAivNFZGan56P1tpump";
+const MOO = "ED5nyyWEzpPPiWimP8vYm7sD7TD3LAt3Q3gRTWHzPJBY";
+const bal = (accountIndex: number, mint: string, amount: string) => ({ accountIndex, mint, owner: W, uiTokenAmount: { uiAmountString: amount } });
+const tx = (meta: any, keys: any[] = [{ pubkey: W }]) => ({ blockTime: 1_797_000_030, transaction: { message: { accountKeys: keys } }, meta: { err: null, fee: 5_000, ...meta } });
+
+test("fillFromTx: token -> token; new twin account rent and fee not counted", () => {
+  const t = tx({
+    preBalances: [1_000_000_000], postBalances: [1_000_000_000 - 5_000 - 2_039_280],
+    preTokenBalances: [bal(1, PNUT, "100")],
+    postTokenBalances: [bal(1, PNUT, "0"), bal(2, MOO, "88.5")],
+  });
+  assert.deepEqual(fillFromTx(t, W, PNUT, MOO), { blockTime: 1_797_000_030, inAmount: 100, outAmount: 88.5, feeSol: 0.000005 });
+});
+
+test("fillFromTx: token -> SOL counts native SOL received", () => {
+  const t = tx({
+    preBalances: [1_000_000_000], postBalances: [1_000_000_000 + 250_000_000 - 5_000],
+    preTokenBalances: [bal(1, PNUT, "100")], postTokenBalances: [bal(1, PNUT, "0")],
+  });
+  const f = fillFromTx(t, W, PNUT, WSOL);
+  assert.equal(f.inAmount, 100);
+  assert.equal(f.outAmount, 0.25);
+});
+
+test("detectSwapMints + rounding: finds the 1-in-1-out pair; float noise removed", () => {
+  const t = tx({
+    preBalances: [1_000_000_000], postBalances: [1_000_000_000 - 5_000],
+    preTokenBalances: [bal(1, PNUT, "1550.631964"), bal(2, MOO, "0.1")],
+    postTokenBalances: [bal(1, PNUT, "0"), bal(2, MOO, "0.3")],
+  });
+  assert.deepEqual(detectSwapMints(t, W), { inMint: PNUT, outMint: MOO });
+  const f = fillFromTx(t, W, PNUT, MOO);
+  assert.equal(f.inAmount, 1550.631964);
+  assert.equal(f.outAmount, 0.2); // 0.3 - 0.1 is 0.19999999999999998 in floats
+});
+
+test("fillFromTx: rejects failed tx and tx that isn't this swap", () => {
+  const base = { preBalances: [1], postBalances: [1], preTokenBalances: [], postTokenBalances: [] };
+  assert.throws(() => fillFromTx(tx({ ...base, err: { InstructionError: [] } }), W, PNUT, MOO), /failed/);
+  assert.throws(() => fillFromTx(tx(base), W, PNUT, MOO), /not a swap/);
+});
+
+test("priceAt: excludes the swap's own minute, accepts gaps under 1h, refuses older", () => {
+  const ts = 1_797_000_030; // minute starts at 1_797_000_000
+  const candles = [[1_797_000_000, 0, 0, 0, 9.99, 0], [1_796_999_940, 0, 0, 0, 1.5, 0], [1_796_999_880, 0, 0, 0, 1.4, 0]];
+  assert.equal(priceAt(candles, ts), 1.5); // own-minute candle ignored, newest earlier one used
+  assert.equal(priceAt([[ts - 3000 - 30, 0, 0, 0, 2, 0]], ts), 2);
+  assert.equal(priceAt([[ts - 4000, 0, 0, 0, 2, 0]], ts), null);
+  assert.equal(priceAt([], ts), null);
+});
+
+test("buildRecord: loss maths, and missing prices leave fields empty with a note", () => {
+  const fill = { blockTime: 1_797_000_030, inAmount: 100, outAmount: 88.5, feeSol: 0.000005 };
+  const r = buildRecord("sig", W, fill, { mint: PNUT, symbol: "Pnut", priceUsd: 0.02 }, { mint: MOO, symbol: "MOODENG", priceUsd: 0.0225 }, 0.05);
+  assert.equal(r.proceeds_usd, 2);
+  assert.equal(r.cost_basis_usd, 5);
+  assert.equal(r.realised_pnl_usd, -3);
+  assert.ok(Math.abs(r.received_value_usd! - 1.99125) < 1e-12);
+  const m = buildRecord("sig", W, fill, { mint: PNUT, symbol: "Pnut", priceUsd: null }, { mint: MOO, symbol: "MOODENG", priceUsd: 0.0225 }, 0.05);
+  assert.equal(m.proceeds_usd, null);
+  assert.equal(m.realised_pnl_usd, null);
+  assert.match(m.notes, /No CoinGecko price for Pnut/);
+});
+
+test("csv: quoting, formula-injection guard, header lines", () => {
+  assert.equal(csvField('say "hi"'), '"say ""hi"""');
+  assert.equal(csvField("=HYPERLINK(1)"), `"'=HYPERLINK(1)"`);
+  assert.equal(csvField("-3"), `"'-3"`); // a string that looks like a formula start
+  assert.equal(csvField(-3), "-3"); // real numbers stay numeric
+  assert.equal(csvField(null), '""');
+  const out = toCsv([{ a: 1, b: "x" }], { wallet: W, generatedAt: "2026-12-13T00:00:00Z" });
+  const lines = out.trimEnd().split("\r\n");
+  assert.equal(lines[0], "# Estimate, not tax advice. Check your jurisdiction.");
+  assert.equal(lines[1], "# Data by Coingecko API");
+  assert.equal(lines[4], '"a","b"');
+  assert.equal(lines[5], '1,"x"');
+});

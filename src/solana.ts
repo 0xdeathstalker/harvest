@@ -19,3 +19,8 @@ export async function txStatus(signature: string): Promise<TxStatus> {
   if (!s) return { status: "pending", failed: false, error: null };
   return { status: s.confirmationStatus ?? "processed", failed: s.err != null, error: s.err };
 }
+
+// Parsed confirmed transaction, or null if the RPC doesn't have it yet.
+export async function getTransaction(signature: string): Promise<any | null> {
+  return rpc("getTransaction", [signature, { encoding: "jsonParsed", maxSupportedTransactionVersion: 0, commitment: "confirmed" }]);
+}

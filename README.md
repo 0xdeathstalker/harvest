@@ -28,6 +28,7 @@ npm test
 - `GET /onchain/networks/solana/tokens/{mint}/pools` and `.../pools/{pool}/ohlcv/day`:
   - the most-traded pool for each token, ranked by unique traders
   - 30 days of daily closes, used for the return correlation between the loser and each candidate
+- `GET /onchain/networks/solana/pools/{pool}/ohlcv/minute?before_timestamp=`: the market price of both tokens in the minute before each harvest, used for proceeds and received value in the CSV record. If there is no candle within an hour, the field is left empty with a note.
 
 ## How Solana is used
 
@@ -38,7 +39,7 @@ npm test
   - value received vs CoinGecko market value
   - the twin's mint and freeze authority and honeypot flag, from CoinGecko token info
 - Confirmation is polled over Solana RPC (`getSignatureStatuses`), with a Solscan link.
-- _Coming:_ CSV record of each harvest.
+- **Harvest record:** after confirmation the server reads the transaction from Solana RPC (`getTransaction`) and takes the amounts actually swapped from the wallet's balance changes, not the quote. Past swaps can be added by signature. The log downloads as a CSV.
 
 ## Screenshots
 
