@@ -59,4 +59,19 @@ Submission closes **15 Dec 2026, 23:59 UTC**. A working end-to-end demo beats co
 
 ## Commands
 
-_To fill in after scaffolding._
+Node 22.18+ runs `.ts` directly (type stripping). Use only erasable TS syntax (no enums or namespaces), and write imports with `.ts` extensions.
+
+- `npm run dev`: server at http://localhost:3000, auto-restarts on change, reads `.env`
+- `npm test`: `node:test` checks for loser filtering and correlation
+- `npm run typecheck`: `tsc --noEmit`
+
+## Layout
+
+- `src/coingecko.ts`: cached CoinGecko client (`cgGet(path, ttlSec)`) plus typed wrappers: balances, PnL, categories, pools, daily closes
+- `src/harvest.ts`:
+  - `pickLosers` (pure)
+  - `findLosers`
+  - `returnCorrelation` (pure)
+  - `findTwins`
+- `src/server.ts`: `GET /api/losers?wallet=` and `GET /api/twins?mint=&coinId=`; serves `public/index.html`
+- `public/index.html`: UI (plain HTML and JS, Phantom connect, tax-rate input)

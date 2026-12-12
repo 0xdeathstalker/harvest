@@ -1,0 +1,105 @@
+import {
+  walletBalances, walletPnl, stablecoinIds, solanaMintById, coinCategories, categoryIndex, categoryCoins, topPool,
+  dailyCloses, type Holding, type TokenPnl,
+} from "./coingecko.ts";
+
+export const MIN_VALUE_USD = 1; // ignore dust positions
+export const MIN_OVERLAP_DAYS = 14; // minimum shared daily returns for a correlation to count
+export const MIN_TWIN_TRADERS_24H = 50; // a twin must be liquid enough to actually buy into
+
+export type Loser = Holding & { unrealizedUsd: number; avgBuyUsd: number | null };
+
+// Pure: holdings with a CoinGecko-reported unrealized loss, stablecoins and dust excluded. Biggest loss first.
+export function pickLosers(holdings: Holding[], pnl: TokenPnl[], stables: Set<string>): Loser[] {
+  const byMint = new Map(pnl.map((p) => [p.mint, p]));
+  const losers: Loser[] = [];
+  for (const h of holdings) {
+    const p = byMint.get(h.mint);
+    if (!p || p.unrealizedUsd == null || p.unrealizedUsd >= 0) continue;
+    if (h.valueUsd < MIN_VALUE_USD) continue;
+    if (h.coinId && stables.has(h.coinId)) continue;
+    losers.push({ ...h, unrealizedUsd: p.unrealizedUsd, avgBuyUsd: p.avgBuyUsd });
+  }
+  return losers.sort((a, b) => a.unrealizedUsd - b.unrealizedUsd);
+}
+
+export async function findLosers(wallet: string) {
+  const [holdings, pnl, stables] = await Promise.all([walletBalances(wallet), walletPnl(wallet), stablecoinIds()]);
+  const losers = pickLosers(holdings, pnl.tokens, stables);
+  return {
+    wallet,
+    realizedPnlUsd: pnl.realizedUsd, // gains a harvested loss could offset
+    harvestableLossUsd: losers.reduce((s, l) => s + l.unrealizedUsd, 0),
+    losers,
+  };
+}
+
+// Pure: Pearson correlation of daily log returns over the days both series traded.
+// Returns null when fewer than MIN_OVERLAP_DAYS returns overlap: never guess.
+export function returnCorrelation(a: [number, number][], b: [number, number][]): { r: number; n: number } | null {
+  const returns = (s: [number, number][]) => {
+    const m = new Map<number, number>();
+    for (let i = 1; i < s.length; i++) {
+      // only consecutive calendar days, so a gap doesn't become one big fake return
+      if (s[i][0] - s[i - 1][0] === 86400 && s[i - 1][1] > 0 && s[i][1] > 0) m.set(s[i][0], Math.log(s[i][1] / s[i - 1][1]));
+    }
+    return m;
+  };
+  const ra = returns(a);
+  const rb = returns(b);
+  const xs: number[] = [];
+  const ys: number[] = [];
+  for (const [t, x] of ra) if (rb.has(t)) (xs.push(x), ys.push(rb.get(t)!));
+  const n = xs.length;
+  if (n < MIN_OVERLAP_DAYS) return null;
+  const mx = xs.reduce((s, v) => s + v, 0) / n;
+  const my = ys.reduce((s, v) => s + v, 0) / n;
+  let sxy = 0, sxx = 0, syy = 0;
+  for (let i = 0; i < n; i++) {
+    sxy += (xs[i] - mx) * (ys[i] - my);
+    sxx += (xs[i] - mx) ** 2;
+    syy += (ys[i] - my) ** 2;
+  }
+  if (sxx === 0 || syy === 0) return null;
+  return { r: sxy / Math.sqrt(sxx * syy), n };
+}
+
+export type Twin = { coinId: string; mint: string; correlation: number; days: number; pool: string; poolTraders24h: number };
+
+// Candidate twins: top coins of the loser's 2 most specific CoinGecko categories that trade on Solana.
+// Ranked by return correlation with the loser over the last ~30 days.
+export async function findTwins(loser: { mint: string; coinId: string | null }, limit = 3) {
+  if (!loser.coinId) return { categories: [], twins: [] as Twin[], note: "Token has no CoinGecko coin id, so no category to match." };
+
+  const [cats, index, mints, stables, loserCloses] = await Promise.all([
+    coinCategories(loser.coinId), categoryIndex(), solanaMintById(), stablecoinIds(), dailyCloses(loser.mint),
+  ]);
+  // ponytail: "most specific" = smallest category market cap; may pick a niche theme over a better peer group.
+  const picked = cats
+    .map((name) => ({ name, ...index.get(name) }))
+    .filter((c): c is { name: string; id: string; marketCap: number } => !!c.id && (c.marketCap ?? 0) > 0)
+    .sort((a, b) => a.marketCap - b.marketCap)
+    .slice(0, 2);
+
+  const candidates = new Set<string>();
+  for (const c of picked) for (const id of await categoryCoins(c.id)) candidates.add(id);
+  candidates.delete(loser.coinId);
+
+  const twins: Twin[] = [];
+  for (const id of [...candidates].slice(0, 20)) {
+    const mint = mints.get(id);
+    if (!mint || stables.has(id) || mint === loser.mint) continue;
+    const corr = returnCorrelation(loserCloses, await dailyCloses(mint));
+    if (!corr) continue;
+    const pool = (await topPool(mint))!;
+    // ponytail: unique-trader count as the liquidity bar; swap price impact check comes with the Jupiter quote.
+    if (pool.traders24h < MIN_TWIN_TRADERS_24H) continue;
+    twins.push({ coinId: id, mint, correlation: corr.r, days: corr.n, pool: pool.address, poolTraders24h: pool.traders24h });
+  }
+  twins.sort((a, b) => b.correlation - a.correlation);
+  return {
+    categories: picked.map((c) => c.name),
+    twins: twins.slice(0, limit),
+    note: twins.length ? null : "No candidate had enough shared trading days to measure correlation.",
+  };
+}

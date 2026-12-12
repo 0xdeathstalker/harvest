@@ -1,0 +1,42 @@
+# Harvest
+
+**Realise your Solana losses before 31 Dec and keep your market exposure.** Harvest finds the losing positions in a Solana wallet and picks a correlated "twin" token for each one. A single swap from the loser into its twin turns a paper loss into a realised loss, which can offset gains, while you stay in a similar position.
+
+Built for the [Long Tail hackathon](https://superteam.fun/earn/hackathon/long-tail/) (CoinGecko API × Superteam), Trading & Financial Markets track.
+
+> Estimate, not tax advice. Check your jurisdiction.
+
+## Setup
+
+Requires Node 22.18+ (runs TypeScript natively, with zero runtime dependencies).
+
+```bash
+npm install          # dev tools only (typescript)
+cp .env.example .env # add your CoinGecko API key (Analyst plan or above, for wallet endpoints)
+npm run dev          # http://localhost:3000
+npm test
+```
+
+## How Coingecko API is used
+
+- `GET /onchain/wallets/{address}/balances`: the wallet's Solana holdings, with current price and value.
+- `GET /onchain/wallets/{address}/pnl`: unrealised PnL and average buy price per token. This is how losers are found.
+- `GET /coins/markets?category=stablecoins`: excludes stablecoins from the loss candidates.
+- `GET /coins/{id}`, `/coins/categories`, `/coins/markets?category=`: the loser's most specific categories, and the top coins in them as twin candidates.
+- `GET /coins/list?include_platform=true`: maps candidate coins to their Solana mint.
+- `GET /onchain/networks/solana/tokens/{mint}/pools` and `.../pools/{pool}/ohlcv/day`:
+  - the most-traded pool for each token, ranked by unique traders
+  - 30 days of daily closes, used for the return correlation between the loser and each candidate
+
+## How Solana is used
+
+- Reads a Solana wallet's holdings and PnL, either from a connected Phantom wallet or a pasted address.
+- _Coming:_ one Jupiter swap from loser to twin, signed in the user's wallet, plus a CSV record of the harvest.
+
+## Screenshots
+
+_TODO_
+
+---
+
+Data by [Coingecko API](https://www.coingecko.com/en/api).

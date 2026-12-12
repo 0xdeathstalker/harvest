@@ -138,8 +138,26 @@ All numbers in the demo are live, never illustrative.
   - **Don't rank by `reserve_in_usd`.** Fake pools report reserves above $1B with no trades.
   - The token-level OHLCV endpoint also picks a fake pool for WSOL, with candles hours stale.
   - **Rank pools by 24h unique traders** (`transactions.h24.buyers + sellers`) from `/onchain/networks/solana/tokens/{mint}/pools`.
+- **Wallet balances (verified 13 Dec):** `GET /onchain/wallets/{address}/balances?networks=solana`.
+  - Per holding, it returns:
+    - `address`, `symbol`, `decimals`
+    - `coingecko_coin_id`
+    - `balance`, `balance_raw`
+    - `price_usd`, `value_usd`
+    - `total_reserve_in_usd`
+  - The path is `/balances`; `/token_balances` returns 404.
+  - PnL doesn't include current balances, so join the two on the mint address.
+- **Categories (verified 13 Dec):**
+  - `/coins/{id}` gives category names. Example: Pnut has "Solana Meme", "Zoo-Themed", "Memorial Themed" and others.
+  - `/coins/categories` maps each name to its id and market cap.
+  - `/coins/markets?category={id}` lists the top coins in a category.
+  - `/coins/list?include_platform=true` maps coin ids to Solana mints. It's about 3.8 MB; cache it for a day.
+- **Twin search works live (13 Dec):**
+  - For Pnut, it searched the "Memorial Themed" and "Zoo-Themed" categories.
+  - Results: moo-deng with r=0.81 over 30 days (133 traders in 24h), harambe-2 with r=0.76 (52 traders).
+  - Twins with fewer than 50 unique traders in 24h are filtered out as too thin to buy into.
 - **Not yet verified:**
-  - category lookup for a Solana token: `coingecko_coin_id` leads to `/coins/{id}` categories, and very new memecoins may have no coin ID
+  - tokens with no `coingecko_coin_id` get no twin (shown as a note)
   - Jupiter quote and swap API behaviour for long-tail pairs
   - accuracy of wallet PnL cost basis for tokens received by transfer or airdrop
 

@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Harvest — realise your Solana losses, keep your exposure</title>
+  <style>
+    body { font: 15px/1.5 system-ui, sans-serif; max-width: 1000px; margin: 2rem auto; padding: 0 1rem; color: #111; }
+    input { padding: .5rem; font: inherit; }
+    #wallet { width: 28rem; max-width: 100%; }
+    #rate { width: 5rem; }
+    button { padding: .45rem .9rem; font: inherit; cursor: pointer; }
+    table { width: 100%; border-collapse: collapse; margin-top: 1rem; font-size: 14px; }
+    th, td { text-align: right; padding: .4rem .5rem; border-bottom: 1px solid #ddd; vertical-align: top; }
+    th:first-child, td:first-child { text-align: left; }
+    .bad { color: #b00020; } .muted { color: #666; } .note { font-size: 13px; }
+    .stats { display: flex; gap: 2rem; margin-top: 1rem; flex-wrap: wrap; }
+    .stats b { display: block; font-size: 1.4rem; }
+    .twins { text-align: left; font-size: 13px; }
+    footer { margin-top: 2rem; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <h1>Harvest</h1>
+  <p>Find your losing Solana positions, realise the loss before 31 Dec, and keep similar exposure through a correlated twin token.</p>
+
+  <form id="f">
+    <label for="wallet">Wallet address</label><br>
+    <input id="wallet" required autocomplete="off" spellcheck="false">
+    <button type="button" id="connect">Connect Phantom</button>
+    <button type="submit">Find losses</button>
+    <br><label for="rate">Your tax rate (%)</label>
+    <input id="rate" type="number" min="0" max="60" step="1" value="30">
+  </form>
+  <p id="status" class="muted" role="status"></p>
+  <div id="out"></div>
+
+  <footer class="muted">
+    <p><strong>Estimate, not tax advice. Check your jurisdiction.</strong> Losses come from CoinGecko wallet PnL (average buy price vs current price).</p>
+    <p>Data by <a href="https://www.coingecko.com/en/api">Coingecko API</a>.</p>
+  </footer>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const usd = (v) => v == null ? "—" : v.toLocaleString(undefined, { style: "currency", currency: "USD", maximumFractionDigits: 2 });
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+    let data = null;
+
+    $("connect").onclick = async () => {
+      const provider = window.phantom?.solana ?? window.solana;
+      if (!provider) return ($("status").textContent = "No Phantom wallet found. Paste an address instead.");
+      const { publicKey } = await provider.connect();
+      $("wallet").value = publicKey.toString();
+    };
+
+    function render() {
+      if (!data) return;
+      const rate = Math.min(Math.max(Number($("rate").value) || 0, 0), 60) / 100;
+      const loss = -data.harvestableLossUsd;
+      $("out").innerHTML = `
+        <div class="stats">
+          <div>Harvestable loss<b class="bad">${usd(loss)}</b></div>
+          <div>Est. tax saved at ${(rate * 100).toFixed(0)}%<b>${usd(loss * rate)}</b><span class="muted note">estimate, not tax advice</span></div>
+          <div>Realised PnL this wallet<b>${usd(data.realizedPnlUsd)}</b><span class="muted note">all-time, per CoinGecko</span></div>
+        </div>
+        <table>
+          <thead><tr><th>Token</th><th>Value now</th><th>Unrealised loss</th><th>Avg buy</th><th>Twin (30d correlation)</th></tr></thead>
+          <tbody>${data.losers.map((l, i) => `
+            <tr>
+              <td><strong>${esc(l.symbol)}</strong><br><span class="muted note">${esc(l.name)}</span></td>
+              <td>${usd(l.valueUsd)}</td>
+              <td class="bad">${usd(l.unrealizedUsd)}</td>
+              <td>${l.avgBuyUsd == null ? "—" : "$" + Number(l.avgBuyUsd).toPrecision(4)}</td>
+              <td class="twins" id="twin-${i}"><button onclick="twins(${i})">Find twin</button></td>
+            </tr>`).join("")}</tbody>
+        </table>`;
+    }
+
+    window.twins = async (i) => {
+      const l = data.losers[i];
+      const cell = $("twin-" + i);
+      cell.textContent = "Measuring correlations…";
+      const res = await fetch(`/api/twins?mint=${encodeURIComponent(l.mint)}&coinId=${encodeURIComponent(l.coinId ?? "")}`);
+      const t = await res.json();
+      if (!res.ok) return (cell.textContent = "Error: " + t.error);
+      cell.innerHTML = t.twins.length
+        ? t.twins.map((w) => `<div><strong>${esc(w.coinId)}</strong> r=${w.correlation.toFixed(2)} <span class="muted">(${w.days} days)</span></div>`).join("")
+          + `<div class="muted note">Categories: ${esc(t.categories.join(", "))}</div>`
+        : `<span class="muted">${esc(t.note)}</span>`;
+    };
+
+    $("rate").oninput = render;
+    $("f").onsubmit = async (e) => {
+      e.preventDefault();
+      $("status").textContent = "Reading wallet balances and PnL from CoinGecko…";
+      $("out").innerHTML = "";
+      const res = await fetch("/api/losers?wallet=" + encodeURIComponent($("wallet").value.trim()));
+      const body = await res.json();
+      if (!res.ok) return ($("status").textContent = "Error: " + body.error);
+      data = body;
+      $("status").textContent = `${data.losers.length} losing positions found (stablecoins and dust under $1 excluded).`;
+      render();
+    };
+  </script>
+</body>
+</html>
