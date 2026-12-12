@@ -50,6 +50,41 @@ Submission closes **15 Dec 2026, 23:59 UTC**. A working end-to-end demo beats co
   - Token amounts: respect decimals. Don't mix raw integer amounts with UI amounts.
 - **Errors:** handle them at trust boundaries (API responses, RPC data, wallet input, Jupiter responses). Never swallow errors silently.
 
+## Planning (required for large changes)
+
+**Large changes need a plan in `docs/plans/` before any code is written.**
+
+Large changes are:
+- any new feature
+- a bug fix that touches a money or maths path, or more than one file
+- a migration
+- adding or removing a dependency
+- any change to the API or data shape
+- anything expected to take more than about an hour
+
+**Steps**
+1. Write `docs/plans/NNN-short-kebab-name.md` from the template in `docs/plans/README.md`.
+   - Use the next free number.
+   - Include phases and checkbox subtasks.
+   - Give each phase a "Done when" check that can be run.
+   - Add it to the roadmap table.
+2. Ask the user to approve the plan, then set its status to `approved`.
+3. While working:
+   - tick subtasks as they're done
+   - set the status to `in-progress`, then `done`
+   - add a dated log line with what was verified (test output, live results)
+4. If reality differs from the plan (an API behaves differently, scope gets cut), update the plan first, then the code.
+5. Reference the plan number in commit messages, e.g. `feat(002): server quote with guardrails`.
+
+**Small changes skip the plan and are done on the go.** Small changes are:
+- typos and copy
+- styling tweaks
+- a one-function fix with no money impact
+- config values
+- doc updates
+
+When unsure, treat the change as large.
+
 ## Workflow
 
 - Commit or push only when the user asks.
