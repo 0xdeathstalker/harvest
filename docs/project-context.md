@@ -1,0 +1,167 @@
+# Harvest — Project Context
+
+> "Find your losing Solana bags, realise the loss before Dec 31, and keep the same market exposure."
+
+## Hackathon
+
+- **Event:** Long Tail, a CoinGecko API hackathon on Solana run by CoinGecko API and Superteam Earn.
+  - https://superteam.fun/earn/hackathon/long-tail/
+- **Track:** Trading & Financial Markets.
+  - Listing: https://superteam.fun/earn/listing/long-tail-trading-and-financial-markets-with-coingecko-data
+  - Scope: trading bots, backtesters, and tools for sizing and managing positions or money.
+- **Deadlines:**
+  - Submission closes **15 Dec 2026, 23:59 UTC**.
+  - Results: 22 Dec 2026.
+  - The hackathon Analyst API plan is valid until 31 Dec 2026.
+- **Prizes per track (5 winners):** 1st $3,000 USDC, 2nd $2,000, 3rd $1,250, each plus a 1-year CoinGecko Lite plan. 4th and 5th get a 1-year Analyst plan only.
+- **Field size:** about 1,500 entries in total. Per track: Agents 443, Analytics 360, **Trading 319**, Consumer 279, Seeker 102. Source: an organiser tweet, as cited in research.
+- **Help:** builders Telegram https://t.me/+uEoXo_kXpe84NjM9 · support@coingecko.com
+
+### Judging criteria
+
+1. **Usefulness:** a real problem for a specific user.
+2. **CoinGecko data at work:** the data drives the product.
+3. **Execution:** works end to end and runs from the README.
+4. **Solana integration:** wallet, signed transaction, onchain data.
+5. **Design and demo:** clear UX and a 3-minute story.
+
+Trading-track lens: **"are the numbers right and the risk handled?"**
+
+### Hard rules (breaking any one disqualifies the entry)
+
+- CoinGecko API data is **core**.
+- A real Solana flow.
+- Built from 1 Dec 2026.
+- Show **"Data by Coingecko API"** wherever CoinGecko data appears.
+- **Disqualifiers:**
+  - no working build (slides, mock-ups, concept videos)
+  - leaked API keys
+  - fabricated results
+  - template or Builder Kit re-skins (https://faint-thicket-5vqq.here.now/)
+  - one project entered in several tracks
+
+### Submission checklist
+
+- [ ] Live app or demo link
+- [ ] Public GitHub repo
+- [ ] Demo video, 3 minutes or less, viewable by anyone with the link
+- [ ] README with:
+  - setup steps
+  - "How Coingecko API is used"
+  - "How Solana is used"
+  - 2–4 screenshots or GIFs
+- [ ] `.env.example` with no real keys
+- [ ] On Superteam Earn: project name, team X handles, country
+
+## Product
+
+### Problem
+
+- Solana traders hold losing long-tail tokens.
+- Selling them before 31 Dec realises a capital loss that can offset gains, but they don't want to give up their market exposure.
+- General tax tools (Koinly, CoinTracker, Blockpit, TokenTax) flag losses but price obscure long-tail tokens poorly.
+- None of them keeps exposure by swapping into a correlated "twin" token in the same transaction.
+
+### User
+
+A Solana trader with realised gains this year and some underwater long-tail positions.
+
+### Flow
+
+1. **Connect wallet** (Phantom) or paste an address (read-only mode).
+2. **Find losers.** CoinGecko wallet PnL lists tokens with negative unrealised PnL, using average buy price vs current price.
+3. **Pick a twin** for each loser:
+   - a token with high return correlation, measured on 30-day OHLCV
+   - in the same CoinGecko category where one is available
+   - with a deeper pool
+4. **Estimate.** The user enters a tax rate. Show the loss realised and the estimated tax saved, labelled **"estimate, not tax advice"**.
+5. **Execute.** One Jupiter swap, loser to twin, signed in the wallet.
+6. **Record.** Export a CSV with these columns:
+   - transaction signature and timestamp
+   - amounts
+   - CoinGecko price at execution
+   - cost basis from PnL
+   - realised loss
+
+**Stretch:** a shareable year-end "Wrapped" card. The research panel suggested merging Harvest with "Wallet Wrapped".
+
+### Demo beat (60 seconds)
+
+1. Paste a wallet. The screen shows "$1,240 harvestable · keep 0.91-correlated exposure via twin".
+2. Sign the swap.
+3. The CSV downloads.
+
+All numbers in the demo are live, never illustrative.
+
+### Scope plan
+
+- **13 Dec:**
+  - scaffold
+  - PnL fetch and loser list
+  - twin selection (correlation from OHLCV)
+  - read-only UI
+- **14 Dec:**
+  - Jupiter quote and swap
+  - Phantom signing
+  - CSV export
+  - tax-saved estimate
+- **15 Dec:**
+  - polish and attribution
+  - README
+  - demo video
+  - submit before 23:59 UTC
+- **Cut first:** the Wrapped card, category matching (fall back to correlation only), multi-loser batching.
+
+## Verified API facts (13 Dec 2026)
+
+- **Base URL and auth:** `https://pro-api.coingecko.com/api/v3`, header `x-cg-pro-api-key`. The ping test returned 200.
+- **Wallet PnL works on Solana.**
+  - Request: `GET /onchain/wallets/{address}/pnl?networks=solana`. This is an Analyst-plan-and-above endpoint.
+  - Wallet totals returned:
+    - `total_realized_pnl_usd`
+    - `total_unrealized_pnl_usd`
+    - `total_tokens`
+  - Per-token fields in `token_stats[]`:
+    - `address`, `symbol`
+    - `realized_pnl_usd`, `unrealized_pnl_usd`
+    - `average_buy_price_usd`, `average_sell_price_usd`
+    - buy and sell counts, amounts and USD totals
+  - Supports a `sort` param (by PnL or by buy/sell volume).
+  - All networks in one call must be from the same VM family.
+  - **Anomaly:** a bot wallet showed $4.5M "realized PnL" on USDT, a stablecoin. Exclude stablecoins and sanity-check values before showing them.
+- **Onchain OHLCV:** `/onchain/networks/solana/pools/{pool}/ohlcv/{day|hour|minute}?before_timestamp=&limit=&token=&currency=usd`
+  - `before_timestamp` is inclusive.
+  - Periods with no trades have no candle: 48 hourly candles requested returned 27. Never interpolate.
+  - History depth varies by pool; check `pool_created_at`.
+  - The public API is capped at 180 days. The Analyst key goes further.
+- **Pool selection:**
+  - **Don't rank by `reserve_in_usd`.** Fake pools report reserves above $1B with no trades.
+  - The token-level OHLCV endpoint also picks a fake pool for WSOL, with candles hours stale.
+  - **Rank pools by 24h unique traders** (`transactions.h24.buyers + sellers`) from `/onchain/networks/solana/tokens/{mint}/pools`.
+- **Not yet verified:**
+  - category lookup for a Solana token: `coingecko_coin_id` leads to `/coins/{id}` categories, and very new memecoins may have no coin ID
+  - Jupiter quote and swap API behaviour for long-tail pairs
+  - accuracy of wallet PnL cost basis for tokens received by transfer or airdrop
+
+## Competition
+
+- **Inside the hackathon:** no tax-loss or harvest repos found as of 13 Dec. GitHub search only matches repo names and descriptions.
+- **Outside the hackathon:** Koinly, Blockpit and TokenTax flag losses. CoinTracker's paid plans can also swap from self-custody wallets.
+- **Harvest's edges:**
+  1. Solana-native and free.
+  2. Long-tail token pricing from CoinGecko onchain data.
+  3. Keeps exposure through a correlated twin, in a single signed swap.
+- Don't claim to be "the first tax-loss harvester".
+
+## Risks
+
+1. **Tax/legal:** always show "not tax advice, check your jurisdiction". Make no wash-sale claims.
+2. **PnL accuracy:** filter stablecoins, flag implausible values, and show the data source.
+3. **Twin quality:** correlation on thin long-tail data is noisy. Show the correlation value and the sample size, and require a minimum number of candles.
+4. **Demo wallet:** needs a wallet with real losing positions to sign live. Prepare it on 14 Dec.
+
+## Research sources
+
+- Idea origin and scoring: https://github.com/Jds-23/long-tail-research (HANDOFF.md, idea "N2 Harvest")
+- CoinGecko wallet PnL: https://docs.coingecko.com/reference/wallet-pnl.md
+- CoinGecko docs index: https://docs.coingecko.com/llms.txt
