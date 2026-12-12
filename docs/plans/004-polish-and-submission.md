@@ -7,7 +7,7 @@
 
 ## Phases
 
-### Phase 1 — UI polish (15 Dec morning)
+### Phase 1 — UI polish (15 Dec morning). Most design work lives in plan 005; this phase is final touches only.
 - [ ] Clear 3-step layout:
   1. wallet
   2. losers and twins
@@ -17,7 +17,7 @@
 - [ ] Attribution and "not tax advice" visible on every screen that shows data.
 - **Done when:** a fresh run on a new wallet works without reading any docs.
 
-### Phase 2 — Wrapped card (stretch, cut first)
+### Phase 2 — Wrapped card (stretch, cut first). Uses the design tokens from plan 005.
 - [ ] A shareable "2026 Harvest" image card: loss realised, tax saved estimate, twin kept. Make it with canvas or SVG; no new dependency.
 - **Done when:** a PNG downloads, and every number on it comes from the session.
 

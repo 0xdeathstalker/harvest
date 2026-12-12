@@ -71,3 +71,4 @@
 - 2026-12-13: phase 1 done. Jupiter quote and swap verified on Pnut → moo-deng; `priceImpactPct` confirmed as a fraction; CoinGecko token `/info` gives mint/freeze/honeypot. Facts added to project-context.
 - 2026-12-13: phase 2 done. Live quote for 25% of the Pnut position: $879.39 in, $873.23 out, 0.795% impact, verdict ok. 8 tests pass.
 - 2026-12-13: phase 3 code done. Over HTTP: `/api/quote` 200, `/api/swap-tx` returns a 780-char base64 transaction, `/api/tx-status` reports a real signature as finalized, and bad inputs return 400. esm.sh bundle exports `VersionedTransaction`. Browser signing not yet run with a real wallet.
+- 2026-12-13: mainnet simulation of the full flow (no signature): losers → twin → quote → unsigned transaction → `simulateTransaction`. Result: err null, Jupiter returned 34,669.8 MOODENG vs quote 34,670. Only the Phantom click remains unverified; that is tracked in plan 006 phase 4.

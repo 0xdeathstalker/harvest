@@ -19,6 +19,16 @@ Every large change gets a plan here before code is written. That covers new feat
 | 002 | [Swap and signing](002-swap-and-signing.md) | in-progress | 14 Dec |
 | 003 | [Harvest record (CSV)](003-harvest-record.md) | draft | 14 Dec |
 | 004 | [Polish and submission](004-polish-and-submission.md) | draft | 15 Dec |
+| 005 | [Design](005-design.md) | draft (direction pending) | 14 Dec |
+| 006 | [Testing and verification](006-testing-and-verification.md) | draft | ongoing; gate on 15 Dec |
+
+**Suggested order:**
+1. 006 phases 1–2 (scripts, about 1h)
+2. 003 (record and CSV)
+3. 005 (design)
+4. 006 phase 4 (real wallet test on the final UI)
+5. 004 (deploy and submit)
+6. 006 phase 5 (gate)
 
 **Cut order if time runs short:**
 1. 004's Wrapped card
