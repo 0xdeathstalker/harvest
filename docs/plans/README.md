@@ -16,7 +16,7 @@ Every large change gets a plan here before code is written. That covers new feat
 | # | Plan | Status | Target day |
 |---|---|---|---|
 | 001 | [Loser and twin discovery](001-loser-and-twin-discovery.md) | done | 13 Dec |
-| 002 | [Swap and signing](002-swap-and-signing.md) | draft | 14 Dec |
+| 002 | [Swap and signing](002-swap-and-signing.md) | in-progress | 14 Dec |
 | 003 | [Harvest record (CSV)](003-harvest-record.md) | draft | 14 Dec |
 | 004 | [Polish and submission](004-polish-and-submission.md) | draft | 15 Dec |
 

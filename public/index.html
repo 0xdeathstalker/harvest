@@ -10,13 +10,19 @@
     #wallet { width: 28rem; max-width: 100%; }
     #rate { width: 5rem; }
     button { padding: .45rem .9rem; font: inherit; cursor: pointer; }
+    button:disabled { cursor: not-allowed; opacity: .5; }
     table { width: 100%; border-collapse: collapse; margin-top: 1rem; font-size: 14px; }
     th, td { text-align: right; padding: .4rem .5rem; border-bottom: 1px solid #ddd; vertical-align: top; }
     th:first-child, td:first-child { text-align: left; }
-    .bad { color: #b00020; } .muted { color: #666; } .note { font-size: 13px; }
+    .bad { color: #b00020; } .ok { color: #0a7d32; } .warn { color: #a15c00; } .muted { color: #666; } .note { font-size: 13px; }
     .stats { display: flex; gap: 2rem; margin-top: 1rem; flex-wrap: wrap; }
     .stats b { display: block; font-size: 1.4rem; }
     .twins { text-align: left; font-size: 13px; }
+    .twins button { padding: .15rem .5rem; font-size: 12px; margin-left: .3rem; }
+    #trade { margin-top: 1.5rem; padding: 1rem; border: 1px solid #ccc; border-radius: 8px; }
+    #trade[hidden] { display: none; }
+    dl { display: grid; grid-template-columns: max-content 1fr; gap: .2rem 1rem; margin: .8rem 0; }
+    dt { color: #666; }
     footer { margin-top: 2rem; font-size: 13px; }
   </style>
 </head>
@@ -35,22 +41,47 @@
   <p id="status" class="muted" role="status"></p>
   <div id="out"></div>
 
+  <section id="trade" hidden aria-live="polite">
+    <h2 id="trade-title"></h2>
+    <fieldset id="sizes">
+      <legend>How much to harvest</legend>
+      <label><input type="radio" name="pct" value="25"> 25%</label>
+      <label><input type="radio" name="pct" value="50"> 50%</label>
+      <label><input type="radio" name="pct" value="100" checked> 100%</label>
+    </fieldset>
+    <div id="quote"></div>
+    <label id="override-wrap" hidden><input type="checkbox" id="override"> I understand the risks above and want to sign anyway</label>
+    <p><button id="sign" disabled>Sign in wallet</button> <button id="close" type="button">Close</button></p>
+    <p id="trade-status" role="status"></p>
+  </section>
+
   <footer class="muted">
-    <p><strong>Estimate, not tax advice. Check your jurisdiction.</strong> Losses come from CoinGecko wallet PnL (average buy price vs current price).</p>
+    <p><strong>Estimate, not tax advice. Check your jurisdiction.</strong> Losses come from CoinGecko wallet PnL (average buy price vs current price). Swaps route through Jupiter and are signed only in your wallet.</p>
     <p>Data by <a href="https://www.coingecko.com/en/api">Coingecko API</a>.</p>
   </footer>
 
-  <script>
+  <script type="module">
+    // Pinned version from esm.sh (no bundler). Phantom simulates and shows the tx before approval; self-host post-hackathon.
+    import { VersionedTransaction } from "https://esm.sh/@solana/web3.js@1.98.0";
+
     const $ = (id) => document.getElementById(id);
     const usd = (v) => v == null ? "—" : v.toLocaleString(undefined, { style: "currency", currency: "USD", maximumFractionDigits: 2 });
+    const num = (v) => v.toLocaleString(undefined, { maximumSignificantDigits: 6 });
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-    let data = null;
+    const provider = () => window.phantom?.solana ?? window.solana;
+
+    let data = null;       // /api/losers response
+    let twinsByRow = {};   // row index -> /api/twins response
+    let trade = null;      // { loser, twin, quote }
+    let connected = null;  // connected wallet public key (string)
+    window.harvests = [];  // confirmed swaps this session (used by the CSV export, plan 003)
 
     $("connect").onclick = async () => {
-      const provider = window.phantom?.solana ?? window.solana;
-      if (!provider) return ($("status").textContent = "No Phantom wallet found. Paste an address instead.");
-      const { publicKey } = await provider.connect();
-      $("wallet").value = publicKey.toString();
+      if (!provider()) return ($("status").textContent = "No Phantom wallet found. Paste an address instead (read-only).");
+      const { publicKey } = await provider().connect();
+      connected = publicKey.toString();
+      $("wallet").value = connected;
+      updateSign();
     };
 
     function render() {
@@ -83,17 +114,103 @@
       const res = await fetch(`/api/twins?mint=${encodeURIComponent(l.mint)}&coinId=${encodeURIComponent(l.coinId ?? "")}`);
       const t = await res.json();
       if (!res.ok) return (cell.textContent = "Error: " + t.error);
+      twinsByRow[i] = t;
       cell.innerHTML = t.twins.length
-        ? t.twins.map((w) => `<div><strong>${esc(w.coinId)}</strong> r=${w.correlation.toFixed(2)} <span class="muted">(${w.days} days)</span></div>`).join("")
+        ? t.twins.map((w, j) => `<div><strong>${esc(w.coinId)}</strong> r=${w.correlation.toFixed(2)} <span class="muted">(${w.days}d)</span><button onclick="openTrade(${i},${j})">Harvest into</button></div>`).join("")
           + `<div class="muted note">Categories: ${esc(t.categories.join(", "))}</div>`
         : `<span class="muted">${esc(t.note)}</span>`;
     };
 
+    window.openTrade = (i, j) => {
+      trade = { loser: data.losers[i], twin: twinsByRow[i].twins[j], quote: null };
+      $("trade").hidden = false;
+      $("trade-title").textContent = `Harvest ${trade.loser.symbol} → ${trade.twin.coinId}`;
+      $("trade-status").textContent = "";
+      $("trade").scrollIntoView({ behavior: "smooth" });
+      getQuote();
+    };
+
+    async function getQuote() {
+      const pct = document.querySelector("input[name=pct]:checked").value;
+      $("quote").textContent = "Getting Jupiter quote and CoinGecko prices…";
+      trade.quote = null;
+      $("override").checked = false;
+      updateSign();
+      const { loser, twin } = trade;
+      const res = await fetch(`/api/quote?inputMint=${loser.mint}&outputMint=${twin.mint}&balanceRaw=${loser.balanceRaw}&percent=${pct}`);
+      const q = await res.json();
+      if (!res.ok) return ($("quote").innerHTML = `<p class="bad">${esc(q.error)}</p>`);
+      trade.quote = q;
+      const v = q.check.verdict;
+      $("quote").innerHTML = `
+        <dl>
+          <dt>You sell</dt><dd>${num(q.in.amount)} ${esc(q.in.symbol)} <span class="muted">(${usd(q.in.valueUsd)} at CoinGecko price)</span></dd>
+          <dt>You receive</dt><dd>${num(q.out.amount)} ${esc(q.out.symbol)} <span class="muted">(${usd(q.out.valueUsd)}; at least ${num(q.minOutAmount)} with ${q.slippageBps / 100}% slippage)</span></dd>
+          <dt>Price impact</dt><dd>${q.priceImpactPct.toFixed(2)}%</dd>
+          <dt>Route</dt><dd>${esc(q.route.join(" → ")) || "—"} (Jupiter)</dd>
+          <dt>Twin safety</dt><dd>mint authority: ${esc(q.out.safety.mintAuthority)} · freeze authority: ${esc(q.out.safety.freezeAuthority)} · honeypot: ${esc(q.out.safety.honeypot)} · GT score: ${q.out.safety.gtScore == null ? "—" : q.out.safety.gtScore.toFixed(0)}</dd>
+          <dt>Loss realised</dt><dd class="bad">≈ ${usd(trade.loser.unrealizedUsd * Number(pct) / 100)} <span class="muted note">estimate from CoinGecko PnL, not tax advice</span></dd>
+          <dt>Check</dt><dd class="${v === "ok" ? "ok" : v === "warn" ? "warn" : "bad"}"><strong>${v.toUpperCase()}</strong>${q.check.reasons.map((r) => `<br>${esc(r)}`).join("")}</dd>
+        </dl>`;
+      $("override-wrap").hidden = v !== "block";
+      updateSign();
+    }
+
+    function updateSign() {
+      const q = trade?.quote;
+      const sameWallet = connected && data && connected === data.wallet;
+      const allowed = q && (q.check.verdict !== "block" || $("override").checked);
+      $("sign").disabled = !(q && sameWallet && allowed);
+      $("sign").title = !sameWallet ? "Connect the wallet you analysed to sign" : "";
+    }
+
+    $("sign").onclick = async () => {
+      const q = trade.quote;
+      $("sign").disabled = true;
+      try {
+        $("trade-status").textContent = "Building transaction…";
+        const res = await fetch("/api/swap-tx", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ quote: q.quote, userPublicKey: connected }),
+        });
+        const built = await res.json();
+        if (!res.ok) throw new Error(built.error);
+        const tx = VersionedTransaction.deserialize(Uint8Array.from(atob(built.swapTransaction), (c) => c.charCodeAt(0)));
+        $("trade-status").textContent = "Approve the swap in Phantom…";
+        const { signature } = await provider().signAndSendTransaction(tx);
+        const link = `<a href="https://solscan.io/tx/${esc(signature)}" target="_blank" rel="noopener">view on Solscan</a>`;
+        $("trade-status").innerHTML = `Sent, waiting for confirmation… ${link}`;
+        const status = await waitForConfirmation(signature);
+        if (status.failed) throw new Error("Transaction failed onchain: " + JSON.stringify(status.error));
+        if (status.status === "pending") return ($("trade-status").innerHTML = `Not confirmed within 90s; check ${link}.`);
+        window.harvests.push({ signature, confirmedAt: Math.floor(Date.now() / 1000), loser: trade.loser, twin: trade.twin, quote: q });
+        $("trade-status").innerHTML = `<span class="ok">Harvested.</span> ${link}`;
+      } catch (e) {
+        $("trade-status").innerHTML = `<span class="bad">${esc(e.message)}</span>`;
+        updateSign();
+      }
+    };
+
+    async function waitForConfirmation(signature) {
+      for (let i = 0; i < 45; i++) {
+        const s = await (await fetch("/api/tx-status?signature=" + encodeURIComponent(signature))).json();
+        if (s.failed || s.status === "confirmed" || s.status === "finalized") return s;
+        await new Promise((r) => setTimeout(r, 2000));
+      }
+      return { status: "pending", failed: false };
+    }
+
+    document.querySelectorAll("input[name=pct]").forEach((r) => (r.onchange = getQuote));
+    $("override").onchange = updateSign;
+    $("close").onclick = () => { $("trade").hidden = true; trade = null; };
     $("rate").oninput = render;
     $("f").onsubmit = async (e) => {
       e.preventDefault();
       $("status").textContent = "Reading wallet balances and PnL from CoinGecko…";
       $("out").innerHTML = "";
+      $("trade").hidden = true;
+      twinsByRow = {};
       const res = await fetch("/api/losers?wallet=" + encodeURIComponent($("wallet").value.trim()));
       const body = await res.json();
       if (!res.ok) return ($("status").textContent = "Error: " + body.error);

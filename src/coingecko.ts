@@ -43,6 +43,7 @@ export type Holding = {
   name: string;
   coinId: string | null;
   balance: number;
+  balanceRaw: string; // integer string in base units; use for swap amounts
   priceUsd: number;
   valueUsd: number;
 };
@@ -55,6 +56,7 @@ export async function walletBalances(wallet: string): Promise<Holding[]> {
     name: b.name,
     coinId: b.coingecko_coin_id ?? null,
     balance: Number(b.balance),
+    balanceRaw: String(b.balance_raw),
     priceUsd: Number(b.price_usd),
     valueUsd: Number(b.value_usd),
   }));

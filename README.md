@@ -24,6 +24,7 @@ npm test
 - `GET /coins/markets?category=stablecoins`: excludes stablecoins from the loss candidates.
 - `GET /coins/{id}`, `/coins/categories`, `/coins/markets?category=`: the loser's most specific categories, and the top coins in them as twin candidates.
 - `GET /coins/list?include_platform=true`: maps candidate coins to their Solana mint.
+- `GET /onchain/networks/solana/tokens/{mint}` and `.../{mint}/info`: current price and decimals for the quote's USD values, plus the twin's safety flags.
 - `GET /onchain/networks/solana/tokens/{mint}/pools` and `.../pools/{pool}/ohlcv/day`:
   - the most-traded pool for each token, ranked by unique traders
   - 30 days of daily closes, used for the return correlation between the loser and each candidate
@@ -31,7 +32,13 @@ npm test
 ## How Solana is used
 
 - Reads a Solana wallet's holdings and PnL, either from a connected Phantom wallet or a pasted address.
-- _Coming:_ one Jupiter swap from loser to twin, signed in the user's wallet, plus a CSV record of the harvest.
+- Swaps loser to twin in one Jupiter transaction, signed only in the user's Phantom wallet. The server builds the unsigned transaction and never holds keys.
+- Guardrails run before signing:
+  - price impact
+  - value received vs CoinGecko market value
+  - the twin's mint and freeze authority and honeypot flag, from CoinGecko token info
+- Confirmation is polled over Solana RPC (`getSignatureStatuses`), with a Solscan link.
+- _Coming:_ CSV record of each harvest.
 
 ## Screenshots
 

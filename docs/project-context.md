@@ -156,6 +156,18 @@ All numbers in the demo are live, never illustrative.
   - For Pnut, it searched the "Memorial Themed" and "Zoo-Themed" categories.
   - Results: moo-deng with r=0.81 over 30 days (133 traders in 24h), harambe-2 with r=0.76 (52 traders).
   - Twins with fewer than 50 unique traders in 24h are filtered out as too thin to buy into.
+- **Jupiter (verified 13 Dec):**
+  - Quote: `GET https://lite-api.jup.ag/swap/v1/quote?inputMint&outputMint&amount(raw)&slippageBps`. No key needed.
+    - Returns `inAmount`, `outAmount`, `otherAmountThreshold`, `priceImpactPct`, `routePlan[].swapInfo.label`, `swapUsdValue` and `transactionVersion: 0`.
+    - Routed Pnut to moo-deng via 2 Raydium hops.
+  - **`priceImpactPct` is a fraction, not a percent.** 0.0587 on a $22.6k swap means 5.9%; 0.846 on a $2.26M swap means 84.6%. Even a $23 swap showed 0.007, so fees appear to be included.
+  - Swap: `POST /swap/v1/swap {quoteResponse, userPublicKey, dynamicComputeUnitLimit}` returns `swapTransaction` (base64, version 0), `lastValidBlockHeight`, `prioritizationFeeLamports` and `simulationError`.
+- **Token safety (verified 13 Dec):** `GET /onchain/networks/solana/tokens/{mint}/info` returns:
+  - `mint_authority` and `freeze_authority`: "no" in both examples (presumably "yes" when active)
+  - `is_honeypot`: "unknown" in both examples
+  - `gt_score` (0–100) and `gt_score_details`
+  - `holders.count` and `holders.distribution_percentage.top_10`
+  - Examples: moo-deng scored 51 with 59% held by the top 10; Pnut scored 80 with 72%.
 - **Not yet verified:**
   - tokens with no `coingecko_coin_id` get no twin (shown as a note)
   - Jupiter quote and swap API behaviour for long-tail pairs

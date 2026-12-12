@@ -97,7 +97,7 @@ When unsure, treat the change as large.
 Node 22.18+ runs `.ts` directly (type stripping). Use only erasable TS syntax (no enums or namespaces), and write imports with `.ts` extensions.
 
 - `npm run dev`: server at http://localhost:3000, auto-restarts on change, reads `.env`
-- `npm test`: `node:test` checks for loser filtering and correlation
+- `npm test`: `node:test` checks for loser filtering, correlation, quote guardrails and BigInt amounts
 - `npm run typecheck`: `tsc --noEmit`
 
 ## Layout
@@ -108,5 +108,16 @@ Node 22.18+ runs `.ts` directly (type stripping). Use only erasable TS syntax (n
   - `findLosers`
   - `returnCorrelation` (pure)
   - `findTwins`
-- `src/server.ts`: `GET /api/losers?wallet=` and `GET /api/twins?mint=&coinId=`; serves `public/index.html`
+- `src/swap.ts`:
+  - `checkQuote` (pure guardrails)
+  - `amountFromPercent` (pure, BigInt)
+  - `quoteHarvest`
+  - `buildSwapTx` (Jupiter lite API; never signs)
+- `src/solana.ts`: minimal RPC and `txStatus`
+- `src/server.ts`: serves `public/index.html` and these endpoints:
+  - `GET /api/losers?wallet=`
+  - `GET /api/twins?mint=&coinId=`
+  - `GET /api/quote?inputMint=&outputMint=&balanceRaw=&percent=`
+  - `POST /api/swap-tx`
+  - `GET /api/tx-status?signature=`
 - `public/index.html`: UI (plain HTML and JS, Phantom connect, tax-rate input)

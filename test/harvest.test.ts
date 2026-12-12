@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { pickLosers, returnCorrelation, MIN_OVERLAP_DAYS } from "../src/harvest.ts";
 
 const h = (mint: string, coinId: string | null, valueUsd: number) => ({
-  mint, coinId, symbol: mint, name: mint, balance: 1, priceUsd: valueUsd, valueUsd,
+  mint, coinId, symbol: mint, name: mint, balance: 1, balanceRaw: "1", priceUsd: valueUsd, valueUsd,
 });
 const p = (mint: string, unrealizedUsd: number | null) => ({ mint, unrealizedUsd, realizedUsd: 0, avgBuyUsd: 1 });
 
