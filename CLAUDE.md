@@ -37,7 +37,7 @@ Submission closes **15 Dec 2026, 23:59 UTC**. A working end-to-end demo beats co
 
 - Keep it simple: fewest files, no speculative abstractions, no new dependency for what a few lines can do.
 - **Server:** TypeScript on Node 22.18+, zero runtime dependencies.
-- **Web app (`web/`):** React + Vite + Tailwind with shadcn/ui (preset `b27GcrRo`, Base UI). Rules:
+- **Web app (`web/`):** React + Vite + Tailwind with shadcn/ui (preset `b27GcrRo`, Base UI; fonts Geist + Geist Mono). Rules:
   - every UI element comes from shadcn; follow `.claude/skills/shadcn/SKILL.md`, using semantic tokens and adding variants for status colours (`success`/`warning`/`block`; `text-loss`/`text-gain`/`text-warn` for amounts)
   - dark mode is the default
   - Vite only, never Next.js
