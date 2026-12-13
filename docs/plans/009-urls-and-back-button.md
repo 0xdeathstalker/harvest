@@ -1,6 +1,6 @@
 # 009 — Real URLs and a working Back button
 
-- **Status:** approved
+- **Status:** in-progress
 - **Owner:** agent
 - **Why:** the whole app lives at `/`. Which screen you see is React state in `web/src/App.tsx` (`load` and `trade`), and nothing is written to the browser history. As a result:
   - Back leaves the site instead of returning to the previous screen, and on phones it doesn't close the harvest drawer.
@@ -27,14 +27,14 @@
 ## Phases
 
 ### Phase 1 — wallet pages (about 1h)
-- [ ] `web/src/lib/route.ts` (new): pure `parseRoute(pathname)`, plus a small `useRoute()` hook and `navigate(path, { replace, state })` over the History API.
-- [ ] `App.tsx`: derive the wallet from the URL and load when it changes. "Analyse", "Analyse another wallet" and the logo navigate instead of setting state.
-- [ ] Ignore responses for a wallet that's no longer on screen. Today a slow response can overwrite a newer one; Back would make that common.
-- [ ] Keep loaded wallets in memory, so Back and Forward are instant and don't spend CoinGecko calls again. Drop a wallet's entry after a harvest, so its balances reload.
-- [ ] Connecting from the landing page opens `/w/<address>` as a new entry. A wallet reconnected automatically on page load replaces the entry instead, so Back can't bounce between the two pages.
-- [ ] `app-header.tsx`: the logo becomes a real link to `/`, so it can be opened in a new tab.
-- [ ] `document.title` names the current page. On navigation, focus moves to the page heading for keyboard and screen reader users.
-- [ ] `test/route.test.ts`, added to `npm test`: landing, valid address, bad address, trailing slash, unknown path.
+- [x] `web/src/lib/route.ts` (new): pure `parseRoute(pathname)`, plus a small `useRoute()` hook and `navigate(path, { replace, state })` over the History API.
+- [x] `App.tsx`: derive the wallet from the URL and load when it changes. "Analyse", "Analyse another wallet" and the logo navigate instead of setting state.
+- [x] Ignore responses for a wallet that's no longer on screen. Today a slow response can overwrite a newer one; Back would make that common.
+- [x] Keep loaded wallets in memory, so Back and Forward are instant and don't spend CoinGecko calls again. Drop a wallet's entry after a harvest, so its balances reload.
+- [x] Connecting from the landing page opens `/w/<address>` as a new entry. A wallet reconnected automatically on page load replaces the entry instead, so Back can't bounce between the two pages.
+- [x] `app-header.tsx`: the logo becomes a real link to `/`, so it can be opened in a new tab.
+- [x] `document.title` names the current page. On navigation, focus moves to the page heading for keyboard and screen reader users.
+- [x] `test/route.test.ts`, added to `npm test`: landing, valid address, bad address, trailing slash, unknown path.
 - **Done when:**
   - `npm test` and `npm run typecheck` pass
   - in the browser: landing → wallet A → wallet B, then Back twice and Forward twice show the right wallet each time, with no new `/api/losers` calls
@@ -67,3 +67,8 @@
 ## Log
 - 2026-12-13: drafted after the user reported that Back does nothing useful. Read through `App.tsx`, `loser-table.tsx`, `harvest-sheet.tsx`, `harvest-log.tsx` and the server's static handler. No code changed.
 - 2026-12-13: approved by the user, all three phases, one commit per phase.
+- 2026-12-13: phase 1 done. `npm test` 21 pass, typecheck and build clean. Headless Chrome on the built app:
+  - landing → A → landing → B, Back three times and Forward three times: right page each time, 2 `/api/losers` calls in total, scroll position restored
+  - refresh keeps the wallet; switching wallets before the first has loaded shows the right one; bad address and load error with Retry behave as planned
+  - with a fake wallet, on both the built app and the Vite dev server: connecting opens its page, Back isn't bounced forward, and a remembered wallet opens on load without adding a history entry
+  - "Analyse" always loads fresh figures; only Back and Forward reuse loaded ones. After a harvest the balances refresh in the background instead of the page going back to a loading state.

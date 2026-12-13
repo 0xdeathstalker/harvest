@@ -7,9 +7,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Field, FieldDescription, FieldGroup, FieldLabel, FieldSeparator } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { daysLeftInYear } from "@/lib/format"
+import { BASE58_ADDRESS } from "@/lib/route"
 import { WalletButton } from "./wallet-button"
-
-const BASE58_ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/
 
 const HOW = [
   ["Find losses", "Held balance priced against your CoinGecko average buy."],
@@ -31,7 +30,7 @@ export function ConnectHero({ onAnalyse, initial = "" }: { onAnalyse: (wallet: s
         <CalendarIcon data-icon="inline-start" />
         Tax year {new Date().getFullYear()} closes in {daysLeftInYear()} days
       </Badge>
-      <h1 className="text-3xl font-semibold tracking-tight text-balance sm:text-5xl">
+      <h1 tabIndex={-1} className="outline-none text-3xl font-semibold tracking-tight text-balance sm:text-5xl">
         Harvest your Solana losses before 31 December.
       </h1>
       <p className="max-w-xl text-base text-pretty text-muted-foreground">

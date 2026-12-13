@@ -3,20 +3,21 @@ import { MoonIcon, SproutIcon, SunIcon } from "lucide-react"
 import { useTheme } from "@/components/theme-provider"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { linkTo } from "@/lib/route"
 import { WalletButton } from "./wallet-button"
 
-export function AppHeader({ onHome }: { onHome: () => void }) {
+export function AppHeader() {
   const { theme, setTheme } = useTheme()
   const dark = theme !== "light"
   return (
     <header className="border-b">
       <div className="mx-auto flex h-15 max-w-6xl items-center gap-3 px-4 sm:px-6">
-        <button type="button" onClick={onHome} className="flex items-center gap-2 font-semibold tracking-tight">
+        <a {...linkTo("/")} className="flex items-center gap-2 font-semibold tracking-tight">
           <span className="flex size-7 items-center justify-center rounded-lg bg-primary text-primary-foreground">
             <SproutIcon className="size-4" />
           </span>
           Harvest
-        </button>
+        </a>
         <Badge variant="secondary" className="hidden sm:inline-flex">
           <span className="size-1.5 rounded-full bg-gain" />
           Solana mainnet

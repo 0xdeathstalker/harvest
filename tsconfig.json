@@ -15,6 +15,7 @@
   "include": [
     "src",
     "test",
-    "web/src/lib/csv.ts"
+    "web/src/lib/csv.ts",
+    "web/src/lib/route.ts"
   ]
 }
