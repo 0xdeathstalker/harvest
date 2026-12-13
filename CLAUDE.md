@@ -105,7 +105,7 @@ Node 22.18+ runs `.ts` directly (type stripping). Use only erasable TS syntax (n
 - `npm run dev`: API server at http://localhost:3000, auto-restarts on change, reads `.env`
 - `npm run dev:web`: web app at http://localhost:5173 with hot reload, proxies `/api` to :3000
 - `npm run build`, then `npm start`: the Node server serves `web/dist` and the API on one port
-- `npm test`: `node:test` checks for loser filtering, correlation, quote guardrails, BigInt amounts, fills, execution price, records and CSV
+- `npm test`: `node:test` checks for loser filtering, correlation, quote guardrails, BigInt amounts, fills, execution price, records, CSV and URL parsing
 - `npm run typecheck`: `tsc --noEmit`
 
 ## Layout
@@ -136,6 +136,7 @@ Node 22.18+ runs `.ts` directly (type stripping). Use only erasable TS syntax (n
   - `api.ts`: typed API client plus confirmation and record polling
   - `format.ts`: money, price and amount formatting
   - `csv.ts`: CSV serializer, also tested from `test/record.test.ts`
+  - `route.ts`: `/` and `/w/<address>` over the History API (no router library). `parseRoute` is pure and tested from `test/route.test.ts`; the harvest drawer is history state on the wallet page; `holdPage` blocks Back and tab close during a swap
 - `web/src/components/harvest/`: screens
   - `connect-hero`, `summary-stats`, `loser-table` (with twins)
   - `harvest-sheet` (quote, guardrails, signing)

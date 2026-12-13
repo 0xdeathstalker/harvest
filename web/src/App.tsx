@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { useWallet } from "@solana/wallet-adapter-react"
-import { CheckIcon, CircleCheckIcon, CopyIcon, RefreshCwIcon } from "lucide-react"
+import { ArrowLeftIcon, CheckIcon, CircleCheckIcon, CopyIcon, RefreshCwIcon } from "lucide-react"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -18,7 +18,7 @@ import { Steps } from "@/components/harvest/steps"
 import { SummaryStats } from "@/components/harvest/summary-stats"
 import { api, type HarvestRecord, type LosersResponse, type Twin } from "@/lib/api"
 import { shortAddress } from "@/lib/format"
-import { navigate, parseRoute, useHistoryState, usePathname, walletPath } from "@/lib/route"
+import { linkTo, navigate, parseRoute, useHistoryState, usePathname, walletPath } from "@/lib/route"
 
 // The harvest drawer is a history entry of its own, holding which token is sold and into which twin.
 type Trade = { sell: string; twin: Twin }
@@ -192,6 +192,10 @@ export default function App() {
           <div className="flex flex-col gap-6">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div className="min-w-0">
+                <Button variant="ghost" size="sm" className="mb-2 -ml-2 text-muted-foreground" nativeButton={false} render={<a {...linkTo("/")} />}>
+                  <ArrowLeftIcon data-icon="inline-start" />
+                  Change wallet
+                </Button>
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                   Wallet
                   <span className="truncate font-mono text-xs">{route.address}</span>

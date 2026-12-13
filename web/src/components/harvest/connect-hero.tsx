@@ -1,12 +1,13 @@
 import { useState, type FormEvent } from "react"
-import { CalendarIcon, ShieldCheckIcon } from "lucide-react"
+import { useWallet } from "@solana/wallet-adapter-react"
+import { CalendarIcon, ShieldCheckIcon, WalletIcon } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Field, FieldDescription, FieldGroup, FieldLabel, FieldSeparator } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { daysLeftInYear } from "@/lib/format"
+import { daysLeftInYear, shortAddress } from "@/lib/format"
 import { BASE58_ADDRESS } from "@/lib/route"
 import { WalletButton } from "./wallet-button"
 
@@ -18,6 +19,7 @@ const HOW = [
 
 export function ConnectHero({ onAnalyse, initial = "" }: { onAnalyse: (wallet: string) => void; initial?: string }) {
   const [wallet, setWallet] = useState(initial)
+  const connected = useWallet().publicKey?.toBase58()
   const invalid = wallet.length > 0 && !BASE58_ADDRESS.test(wallet.trim())
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -63,7 +65,14 @@ export function ConnectHero({ onAnalyse, initial = "" }: { onAnalyse: (wallet: s
               </Field>
               <FieldSeparator className="*:data-[slot=field-separator-content]:bg-card">or</FieldSeparator>
               <div className="flex flex-col items-stretch [&>button]:w-full">
-                <WalletButton size="lg" />
+                {connected ? (
+                  <Button type="button" size="lg" onClick={() => onAnalyse(connected)}>
+                    <WalletIcon data-icon="inline-start" />
+                    Analyse {shortAddress(connected)}
+                  </Button>
+                ) : (
+                  <WalletButton size="lg" />
+                )}
               </div>
               <p className="flex items-center gap-2 text-xs text-muted-foreground">
                 <ShieldCheckIcon className="size-4 shrink-0" />

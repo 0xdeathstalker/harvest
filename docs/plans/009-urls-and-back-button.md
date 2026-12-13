@@ -1,6 +1,6 @@
 # 009 — Real URLs and a working Back button
 
-- **Status:** in-progress
+- **Status:** done
 - **Owner:** agent
 - **Why:** the whole app lives at `/`. Which screen you see is React state in `web/src/App.tsx` (`load` and `trade`), and nothing is written to the browser history. As a result:
   - Back leaves the site instead of returning to the previous screen, and on phones it doesn't close the harvest drawer.
@@ -52,10 +52,10 @@
   - records added under wallet A don't appear under wallet B, and are still there after returning to A
 
 ### Phase 3 — making it visible (about 30m)
-- [ ] Landing page with a wallet connected: the main button reads "Analyse 3W1o…Wde1" instead of only offering the wallet menu.
-- [ ] Wallet page: a "Change wallet" link above the heading, for people who don't use Back.
-- [ ] Rerun the plan 005 keyboard walkthrough on the new flow.
-- [ ] Update the `web/src/` part of the layout section in CLAUDE.md, and link a live example wallet from the README.
+- [x] Landing page with a wallet connected: the main button reads "Analyse 3W1o…Wde1" instead of only offering the wallet menu.
+- [x] Wallet page: a "Change wallet" link above the heading, for people who don't use Back.
+- [x] Rerun the plan 005 keyboard walkthrough on the new flow.
+- [x] Update the `web/src/` part of the layout section in CLAUDE.md, and link a live example wallet from the README.
 - **Done when:** every screen can be reached and left by keyboard, by on-screen controls and by the browser's own buttons.
 
 ## Risks / open questions
@@ -78,3 +78,8 @@
   - records stay with their wallet, each CSV holds one wallet, and the unsaved-records warning stays until every wallet's log is downloaded
   - Added beyond the plan: reloading mid-swap in spite of the warning opens the wallet page, not the drawer, so a live Sign button can't invite a second swap.
   - Known limit: a long-press Back that jumps several pages during a swap is undone too, but closing the drawer afterwards returns to the page jumped to, not the wallet page.
+- 2026-12-13: phase 3 done. `npm test` 21 pass, typecheck and build clean. Headless Chrome on the built app:
+  - keyboard only: address → wallet page → Change wallet → landing, then Find twin → Harvest into → sign button. Focus is visible at each stop, lands on the page heading after navigation, and returns to the "Harvest into" button when the drawer closes.
+  - with the fake wallet connected, the landing page offers "Analyse FYJh…jVq8"; no horizontal overflow at 390px
+  - swap guard from phase 2 rerun on the final build, all passing; the README example wallet loads (39 losing positions)
+  - Not tested: a real wallet extension (plan 006 phase 4).

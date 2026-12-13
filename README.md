@@ -26,6 +26,8 @@ npm test                    # node:test checks for the money and maths code
 npm run typecheck           # server and web
 ```
 
+**Try it without connecting a wallet:** with the app running, open http://localhost:3000/w/5g1mPDQMYUc7ic4DwaSGHkvgdykbFZsjiswR8eKfdn8E, the public wallet in the screenshots. Every wallet has its own link, `/w/<address>`.
+
 ## How Coingecko API is used
 
 - `GET /onchain/wallets/{address}/balances`: the wallet's Solana holdings, with current price and value.
