@@ -29,7 +29,7 @@ npm run typecheck           # server and web
 ## How Coingecko API is used
 
 - `GET /onchain/wallets/{address}/balances`: the wallet's Solana holdings, with current price and value.
-- `GET /onchain/wallets/{address}/pnl`: average buy price per token. A token is a loser when its price is below that average. The loss is the held balance × (price − average buy): CoinGecko's own `unrealized_pnl_usd` uses the net traded amount and ignores transfers. When the balance is larger than what the wallet bought, the row is flagged "Partial basis".
+- `GET /onchain/wallets/{address}/pnl`: average buy price per token. A token is a loser when its price is below that average. The loss is the held balance × (price − average buy): CoinGecko's own `unrealized_pnl_usd` uses the net traded amount and ignores transfers. When the balance is larger than what the wallet bought, the row is flagged "Partial basis". Realised PnL counts only amounts both bought and sold, at CoinGecko's average prices, without stablecoins: CoinGecko's own total books tokens that were transferred in and then sold as pure profit.
 - `GET /coins/markets?category=stablecoins`: excludes stablecoins from the loss candidates.
 - `GET /coins/{id}`, `/coins/categories`, `/coins/markets?category=`: the loser's most specific categories, and the top coins in them as twin candidates.
 - `GET /coins/list?include_platform=true`: maps candidate coins to their Solana mint.

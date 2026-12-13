@@ -113,12 +113,14 @@ Node 22.18+ runs `.ts` directly (type stripping). Use only erasable TS syntax (n
 - `src/coingecko.ts`: cached CoinGecko client (`cgGet(path, ttlSec)`) plus typed wrappers: balances, PnL, categories, pools, daily closes
 - `src/harvest.ts`:
   - `pickLosers` (pure)
+  - `realisedPnl` (pure)
   - `findLosers`
   - `returnCorrelation` (pure)
   - `findTwins`
 - `src/swap.ts`:
   - `checkQuote` (pure guardrails)
   - `amountFromPercent` (pure, BigInt)
+  - `swapRequestBody` (pure; sells WSOL from the wrapped balance)
   - `quoteHarvest`
   - `buildSwapTx` (Jupiter lite API; never signs)
 - `src/solana.ts`: minimal RPC, `txStatus`, `getTransaction`

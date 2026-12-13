@@ -53,9 +53,9 @@ CoinGecko lists native SOL as its own balance (address `1111…1111`, 32 ones), 
 - **Done when:** the test wallet shows both rows, and a 100% native SOL swap passes simulation with the reserve left over.
 
 ### Phase 4 — docs and screenshots (about 20m)
-- [ ] `docs/project-context.md`, "Verified API facts": the Jupiter wrap setting, the native and wrapped SOL balance rows, and how CoinGecko's realised PnL treats unbought tokens.
-- [ ] README: how realised PnL is measured.
-- [ ] Retake `02-summary.png` and `07-mobile.png`, which show the old +$15.0M figure, plus any other screenshot that changed.
+- [x] `docs/project-context.md`, "Verified API facts": the Jupiter wrap setting, the native and wrapped SOL balance rows, and how CoinGecko's realised PnL treats unbought tokens.
+- [x] README: how realised PnL is measured.
+- [x] Retake `02-summary.png` and `07-mobile.png`, which show the old +$15.0M figure, plus any other screenshot that changed.
 - **Done when:** no file in `docs/screenshots/` shows the old figure.
 
 ## Risks / open questions
@@ -68,3 +68,4 @@ CoinGecko lists native SOL as its own balance (address `1111…1111`, 32 ones), 
 - 2026-12-13: approved by the user: phases 1, 2 and 4 now; phase 3 held until the real-wallet swap and the deployment are done.
 - 2026-12-13: phase 1 done. `npm test` 18 pass, typecheck clean. `/api/swap-tx` for 25% of the test wallet's WSOL into MEW now builds (was 502). Mainnet simulation, nothing signed: err null, WSOL account down by exactly the quoted 5,845.818314173, native SOL down 0.000005 (the fee). Pnut into MEW still builds and simulates the same way.
 - 2026-12-13: phase 2 done. `npm test` 19 pass, typecheck and build clean. Live test wallet: realised +$864,191.70 (CoinGecko's total was +$15.0M; the plan's +$874k was measured earlier, and the wallet keeps trading), 25 tokens flagged. cbBTC (345,424.72) and SOL (287,107.69) equal CoinGecko's own figures to the cent. `/api/fill` still prices cost basis as before. Caption fits at 1440px and 390px, console clean. Differences from the plan: `netBought` was replaced by `bought` and `sold` instead of kept alongside them, and the caption was shortened to fit the card.
+- 2026-12-13: phase 4 done. project-context (three verified facts), README and CLAUDE.md updated; `02-summary.png` and `07-mobile.png` retaken. The other five screenshots never showed the realised figure. Phase 3 stays open, held as agreed.
