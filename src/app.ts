@@ -59,8 +59,13 @@ async function readBody(req: IncomingMessage): Promise<string> {
 export async function handle(req: IncomingMessage, res: ServerResponse) {
   const url = new URL(req.url ?? "/", "http://localhost");
   const q = url.searchParams;
-  const send = (status: number, body: unknown) => {
-    res.writeHead(status, { "content-type": "application/json" });
+  // Balances, quotes and confirmations must be fresh, so nothing is cached unless `cdnSec` says so (Vercel's CDN only).
+  const send = (status: number, body: unknown, cdnSec = 0) => {
+    res.writeHead(status, {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      ...(cdnSec > 0 && { "vercel-cdn-cache-control": `max-age=${cdnSec}` }),
+    });
     res.end(JSON.stringify(body));
   };
 
@@ -76,7 +81,8 @@ export async function handle(req: IncomingMessage, res: ServerResponse) {
       const coinId = q.get("coinId") || null;
       if (!BASE58_ADDRESS.test(mint)) return send(400, { error: "Invalid mint" });
       if (coinId && !COIN_ID.test(coinId)) return send(400, { error: "Invalid coin id" });
-      return send(200, { ...(await findTwins({ mint, coinId })), attribution: "Data by Coingecko API" });
+      // The same for every visitor, and built from prices already cached for an hour.
+      return send(200, { ...(await findTwins({ mint, coinId })), attribution: "Data by Coingecko API" }, 3600);
     }
 
     if (url.pathname === "/api/quote") {

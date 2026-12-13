@@ -110,17 +110,21 @@ export async function findTwins(loser: { mint: string; coinId: string | null }, 
   for (const c of picked) for (const id of await categoryCoins(c.id)) candidates.add(id);
   candidates.delete(loser.coinId);
 
-  const twins: Twin[] = [];
-  for (const id of [...candidates].slice(0, 20)) {
+  const measure = async (id: string): Promise<Twin | null> => {
     const mint = mints.get(id);
-    if (!mint || stables.has(id) || mint === loser.mint) continue;
+    if (!mint || stables.has(id) || mint === loser.mint) return null;
     const corr = returnCorrelation(loserCloses, await dailyCloses(mint));
-    if (!corr) continue;
+    if (!corr) return null;
     const pool = (await topPool(mint))!;
     // ponytail: unique-trader count as the liquidity bar; swap price impact check comes with the Jupiter quote.
-    if (pool.traders24h < MIN_TWIN_TRADERS_24H) continue;
-    twins.push({ coinId: id, mint, correlation: corr.r, days: corr.n, pool: pool.address, poolTraders24h: pool.traders24h });
-  }
+    if (pool.traders24h < MIN_TWIN_TRADERS_24H) return null;
+    return { coinId: id, mint, correlation: corr.r, days: corr.n, pool: pool.address, poolTraders24h: pool.traders24h };
+  };
+  const twins: Twin[] = [];
+  const ids = [...candidates].slice(0, 20);
+  // Five at a time: much faster than one by one, without a burst that trips CoinGecko's rate limit.
+  for (let i = 0; i < ids.length; i += 5)
+    for (const t of await Promise.all(ids.slice(i, i + 5).map(measure))) if (t) twins.push(t);
   twins.sort((a, b) => b.correlation - a.correlation);
   return {
     categories: picked.map((c) => c.name),

@@ -37,11 +37,11 @@ One project, one URL, so no CORS setup. Local development doesn't change: `npm r
   - `npm test`, `npm run typecheck` and the local server still pass
 
 ### Phase 2 — speed and quota
-- [ ] `/api/twins`: let Vercel's CDN keep successful answers for an hour. Its price data is already cached for an hour, so results are no staler than today, and one visitor's lookup then speeds up the next visitor's. Errors are never cached.
-- [ ] Never cache `/api/losers`, `/api/quote`, `/api/swap-tx`, `/api/tx-status` or `/api/fill`: balances, quotes and confirmations must be fresh.
-- [ ] `findTwins`: fetch candidate prices a few at a time instead of one by one. The ranking must not change.
-- [ ] Vercel firewall: one rate limit rule per IP address on `losers`, `twins`, `quote` and `fill`, starting at 60 requests a minute. `tx-status` is left out, so a limit can't interrupt a swap being confirmed. **User** publishes the rule; the free plan allows one.
-- [ ] The app shows a clear "Too many requests, try again in a minute" message for a 429.
+- [x] `/api/twins`: let Vercel's CDN keep successful answers for an hour. Its price data is already cached for an hour, so results are no staler than today, and one visitor's lookup then speeds up the next visitor's. Errors are never cached.
+- [x] Never cache `/api/losers`, `/api/quote`, `/api/swap-tx`, `/api/tx-status` or `/api/fill`: balances, quotes and confirmations must be fresh.
+- [x] `findTwins`: fetch candidate prices a few at a time instead of one by one. The ranking must not change.
+- [ ] Vercel firewall (staged, not published): one rate limit rule per IP address on `losers`, `twins`, `quote` and `fill`, starting at 60 requests a minute. `tx-status` is left out, so a limit can't interrupt a swap being confirmed. **User** publishes the rule; the free plan allows one.
+- [x] The app shows a clear "Too many requests, try again in a minute" message for a 429.
 - **Done when:**
   - first and repeat timings for `losers` and `twins` are logged below, with "Find twin" under 10 s on an empty cache
   - the same twins and correlations come back as before the change
@@ -75,3 +75,9 @@ Render's free plan runs the existing server unchanged: a fresh clone installed, 
   - bad address and bad JSON 400, unknown `/api/` path 404 as JSON, `/w/<address>` 200 HTML, missing asset 404
   - the build log shows a harmless type-check message about `@types/node`; `npm run typecheck` passes
   - locally: `npm test` 21 pass, every endpoint passes on `src/server.ts`
+- 2026-12-13: phase 2 code done. `npm test` 21 pass, typecheck clean.
+  - "Find twin" for Fartcoin on a fresh Vercel deployment: 3.1 s, down from 10.0 s, then 0.5 s from the CDN. `losers`: 1.5 s, then 0.8 s.
+  - old and new `findTwins` gave identical twins, order and correlations for 8 tokens on the same cached data. Locally on an empty cache they took 4.2–10.9 s; the slowest two went slightly over the 10 s goal.
+  - response headers: repeat `twins` calls are CDN hits; `losers`, `quote` and a 400 from `twins` are never cached
+  - a 429 shows "Too many requests. Try again in a minute." with a Retry button (headless Chrome, stubbed response)
+  - the rate limit rule is staged in Vercel's firewall but not published, so its live check moves to phase 3

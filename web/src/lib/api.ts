@@ -90,6 +90,8 @@ export class ApiError extends Error {
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, init)
+  // Sent by Vercel's firewall, not our server, so the body isn't ours to read.
+  if (res.status === 429) throw new ApiError(429, "Too many requests. Try again in a minute.")
   const body = await res.json().catch(() => ({
     error: res.status === 502 ? "Harvest API server is not reachable" : `Server returned ${res.status}`,
   }))
