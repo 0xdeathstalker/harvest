@@ -38,7 +38,7 @@ export function SummaryStats({ data, rate, onRate }: { data: LosersResponse; rat
               step={1}
               inputMode="numeric"
               aria-label="Tax rate in percent"
-              className="tabular-nums"
+              className="tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
               value={rate}
               onChange={(e) => onRate(Math.min(60, Math.max(0, Number(e.target.value) || 0)))}
             />
