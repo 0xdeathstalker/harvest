@@ -1,6 +1,6 @@
 # 007 — Loss from the held balance, not CoinGecko's unrealised PnL
 
-- **Status:** in-progress
+- **Status:** done
 - **Owner:** agent
 - **Why:** The summary's "Harvestable loss" and "Tax saved" figures, and the loser table's Loss column, use CoinGecko's `unrealized_pnl_usd`. That figure doesn't measure what the user can actually sell:
   - It is `(total_buy_token_amount − total_sell_token_amount) × (price − average_buy_price_usd)`, so it uses the **net traded amount**. Checked live on 2026-12-13 for the test wallet; it matches to the cent for SOL, AVA, DOOD and TSLAx.
@@ -43,9 +43,9 @@
   - in the browser with the test wallet: the summary's harvestable loss equals the sum of the table's Loss column, KMNO shows the badge, and Pnut's Loss matches the harvest drawer's 100% estimate to within price movement between calls
 
 ### Phase 3 — docs
-- [ ] `docs/project-context.md`, "Verified API facts": CoinGecko's `unrealized_pnl_usd` uses the net traded amount, not the balance (2026-12-13, with the evidence above).
-- [ ] README: the "how losses are measured" line.
-- [ ] Plan 005 log: the loss mismatch is resolved by 007.
+- [x] `docs/project-context.md`, "Verified API facts": CoinGecko's `unrealized_pnl_usd` uses the net traded amount, not the balance (2026-12-13, with the evidence above).
+- [x] README: the "how losses are measured" line.
+- [x] Plan 005 log: the loss mismatch is resolved by 007.
 - **Done when:** a grep for `unrealizedUsd` in `src/`, `web/src/` and `test/` finds nothing.
 
 ## Risks / open questions
@@ -58,3 +58,4 @@
 - 2026-12-13: approved by the user (badge for transferred-in balances).
 - 2026-12-13: phase 1 done. `npm test` 16 pass (new case: loss on held balance, not net traded amount), server typecheck clean. Live `/api/losers` for `5g1m…dn8E`: Pnut `lossUsd` −2,188.79 (was −5,145.87), every row equals balance × (price − avgBuy), harvestableLossUsd −244,815.71 = sum of rows. Rows where CoinGecko's figure had the other sign (e.g. Fartcoin, pippin) now appear; phase 2 flags them. The web app still reads `unrealizedUsd` until phase 2.
 - 2026-12-13: phase 2 done. `npm test` 17 pass (new case: partial-basis flag, including net sold > bought), typecheck (server + web) clean, build ok. Headless Chrome on the built app with `5g1m…dn8E`: summary −$250,122.39 = table sum −$250,122.37 (cent rounding over 35 rows); 25 of 35 rows badged "Partial basis" incl. KMNO and TSLA; tooltip text shown on hover; Pnut row −$2,164.32 vs drawer 100% estimate −$2,222.47, a 0.4% price difference between CoinGecko's balances and token endpoints fetched at different times; console clean. Also changed copy that described the old figure: summary card caption, the table column (Unrealised → Loss) and the landing card's 'Find losses' text.
+- 2026-12-13: phase 3 done. project-context (verified fact + flow step 2), README CoinGecko usage line, plan 005 log updated. `grep unrealizedUsd src web/src test` finds nothing. Plan done.

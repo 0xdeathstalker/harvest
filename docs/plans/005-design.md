@@ -148,3 +148,4 @@ The preset `b27GcrRo` decides the base theme (colours, fonts, radius). The rules
   - `npm test` 15 pass, typecheck (server + web) clean, `vite build` ok (932 kB JS, mostly web3.js).
   - Not yet verified: signing with a real wallet (plan 006 phase 4).
 - 2026-12-13: fonts switched to Geist (sans) and Geist Mono (mono) at the user's request: `@fontsource-variable/inter` replaced by `@fontsource-variable/geist` and `@fontsource-variable/geist-mono`.
+- 2026-12-13: the loss-figure mismatch above is resolved by plan 007: every loss figure is now balance × (price − average buy).

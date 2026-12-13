@@ -69,7 +69,7 @@ A Solana trader with realised gains this year and some underwater long-tail posi
 ### Flow
 
 1. **Connect wallet** (Phantom) or paste an address (read-only mode).
-2. **Find losers.** CoinGecko wallet PnL lists tokens with negative unrealised PnL, using average buy price vs current price.
+2. **Find losers.** Tokens priced below their CoinGecko average buy. Loss = held balance × (price − average buy), not CoinGecko's `unrealized_pnl_usd` (see Verified API facts).
 3. **Pick a twin** for each loser:
    - a token with high return correlation, measured on 30-day OHLCV
    - in the same CoinGecko category where one is available
@@ -116,6 +116,7 @@ All numbers in the demo are live, never illustrative.
 
 - **Minute OHLCV for execution prices (13 Dec):** `/onchain/networks/solana/pools/{pool}/ohlcv/minute?before_timestamp=&limit=5&token={mint}&currency=usd` returned candles for USDT and USDC around a real swap (12 Dec 20:05 UTC). Closes were 1.00047 and 1.00052. `before_timestamp` is inclusive, so pass the swap minute start minus 1.
 - **Solana RPC `getTransaction`** (jsonParsed, maxSupportedTransactionVersion 0) gives pre and post token balances with owner, enough to compute the actual fill. It returns null for a few seconds after confirmation.
+- **`unrealized_pnl_usd` ignores transfers (13 Dec, plan 007).** In wallet PnL it equals `(total_buy_token_amount − total_sell_token_amount) × (price − average_buy_price_usd)`: the net traded amount, not the balance held. This was exact to the cent for SOL, AVA, DOOD and TSLAx in the test wallet `5g1m…dn8E`. Where tokens were transferred, it is far off (SOL −$1.22M vs −$144k on the held balance) and can even have the wrong sign. Harvest therefore computes loss as held `balance × (price − average_buy_price_usd)`, and flags "partial basis" when the balance exceeds the net bought amount.
 
 - **Base URL and auth:** `https://pro-api.coingecko.com/api/v3`, header `x-cg-pro-api-key`. The ping test returned 200.
 - **Wallet PnL works on Solana.**
