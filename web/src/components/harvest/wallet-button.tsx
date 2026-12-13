@@ -36,7 +36,7 @@ export function WalletPickerDialog({ open, onOpenChange }: { open: boolean; onOp
         <div className="flex flex-col gap-2">
           {installed.map((w) => (
             <Button key={w.adapter.name} variant="outline" size="lg" className="h-12 justify-start" onClick={() => pick(w.adapter.name)}>
-              <Avatar className="size-6">
+              <Avatar shape="square" className="size-6">
                 <AvatarImage src={w.adapter.icon} alt="" />
                 <AvatarFallback>{w.adapter.name[0]}</AvatarFallback>
               </Avatar>
@@ -47,7 +47,7 @@ export function WalletPickerDialog({ open, onOpenChange }: { open: boolean; onOp
           {!installed.length &&
             ["Phantom", "Solflare", "Backpack"].map((name) => (
               <div key={name} className="flex h-12 items-center gap-3 rounded-xl border px-3 text-sm">
-                <Avatar className="size-6">
+                <Avatar shape="square" className="size-6">
                   <AvatarFallback>{name[0]}</AvatarFallback>
                 </Avatar>
                 {name}
