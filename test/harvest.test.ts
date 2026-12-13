@@ -39,3 +39,10 @@ test("returnCorrelation: refuses to answer on too little overlap or across gaps"
   const gappy = series(Array.from({ length: 40 }, (_, i) => 1 + i)).filter((_, i) => i % 2 === 0);
   assert.equal(returnCorrelation(gappy, gappy), null);
 });
+
+test("pickLosers: flags a balance larger than what was bought through trades", () => {
+  const holdings = [h("A", "a", 5), h("B", "b", 5), h("C", "c", 5)];
+  // A: held 10, bought 10. B: held 10, bought 4 (rest transferred in). C: sold more than bought.
+  const losers = pickLosers(holdings, [p("A", 20, 10), p("B", 20, 4), p("C", 20, -3)], new Set());
+  assert.deepEqual(losers.map((l) => [l.mint, l.basisPartial]), [["A", false], ["B", true], ["C", true]]);
+});

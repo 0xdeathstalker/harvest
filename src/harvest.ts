@@ -7,7 +7,9 @@ export const MIN_VALUE_USD = 1; // ignore dust positions
 export const MIN_OVERLAP_DAYS = 14; // minimum shared daily returns for a correlation to count
 export const MIN_TWIN_TRADERS_24H = 50; // a twin must be liquid enough to actually buy into
 
-export type Loser = Holding & { lossUsd: number; avgBuyUsd: number };
+// basisPartial: more is held than was bought through trades, so part of the balance came by transfer and
+// CoinGecko's average buy may not reflect its cost. Flagged, never estimated.
+export type Loser = Holding & { lossUsd: number; avgBuyUsd: number; basisPartial: boolean };
 
 // Pure: holdings priced below CoinGecko's average buy, stablecoins and dust excluded. Biggest loss first.
 // Loss is on the balance actually held: balance × (price − average buy). Not CoinGecko's unrealized_pnl_usd,
@@ -16,11 +18,13 @@ export function pickLosers(holdings: Holding[], pnl: TokenPnl[], stables: Set<st
   const byMint = new Map(pnl.map((p) => [p.mint, p]));
   const losers: Loser[] = [];
   for (const h of holdings) {
-    const avgBuyUsd = byMint.get(h.mint)?.avgBuyUsd;
-    if (avgBuyUsd == null || !(h.priceUsd < avgBuyUsd)) continue;
+    const p = byMint.get(h.mint);
+    const avgBuyUsd = p?.avgBuyUsd;
+    if (!p || avgBuyUsd == null || !(h.priceUsd < avgBuyUsd)) continue;
     if (h.valueUsd < MIN_VALUE_USD) continue;
     if (h.coinId && stables.has(h.coinId)) continue;
-    losers.push({ ...h, lossUsd: h.balance * (h.priceUsd - avgBuyUsd), avgBuyUsd });
+    const basisPartial = h.balance > p.netBought * 1.01;
+    losers.push({ ...h, lossUsd: h.balance * (h.priceUsd - avgBuyUsd), avgBuyUsd, basisPartial });
   }
   return losers.sort((a, b) => a.lossUsd - b.lossUsd);
 }

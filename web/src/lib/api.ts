@@ -9,8 +9,9 @@ export type Loser = {
   balanceRaw: string
   priceUsd: number
   valueUsd: number
-  unrealizedUsd: number
-  avgBuyUsd: number | null
+  lossUsd: number // balance × (price − average buy)
+  avgBuyUsd: number
+  basisPartial: boolean // part of the balance came by transfer; average buy may not reflect its cost
 }
 
 export type LosersResponse = {

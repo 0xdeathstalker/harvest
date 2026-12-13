@@ -12,7 +12,7 @@ import { WalletButton } from "./wallet-button"
 const BASE58_ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/
 
 const HOW = [
-  ["Find losses", "Unrealised PnL per token from CoinGecko wallet data."],
+  ["Find losses", "Held balance priced against your CoinGecko average buy."],
   ["Pick a twin", "Similar tokens ranked by 30-day return correlation."],
   ["Harvest and record", "One Jupiter swap signed in your wallet, then a CSV record."],
 ]

@@ -32,12 +32,12 @@
   - `/api/losers` for the test wallet gives Pnut a `lossUsd` of about −$2,189 (balance × (price − average buy) at request time), not −$5,146
 
 ### Phase 2 — flag positions whose cost basis is partly unknown
-- [ ] `pickLosers` sets `basisPartial: true` when `balance > netBought` by more than 1%. Part of the balance then came by transfer, so CoinGecko's average buy doesn't cover it. This is CLAUDE.md non-negotiable 6: flag implausible PnL rather than state it as fact.
+- [x] `pickLosers` sets `basisPartial: true` when `balance > netBought` by more than 1%. Part of the balance then came by transfer, so CoinGecko's average buy doesn't cover it. This is CLAUDE.md non-negotiable 6: flag implausible PnL rather than state it as fact.
   - In the test wallet: KMNO holds 588k against 431k net bought, and TSLA 29 against 10.
-- [ ] `web/src/lib/api.ts`: update the `Loser` type (`lossUsd`, `basisPartial`).
-- [ ] `web/src/components/harvest/loser-table.tsx`: read `lossUsd`. When `basisPartial` is set, show a `warning` Badge with a Tooltip: "Part of this balance was transferred in; CoinGecko's average buy may not reflect its cost."
-- [ ] `web/src/components/harvest/summary-stats.tsx`: no logic change, since it already reads `harvestableLossUsd`. Check that the copy still says "Estimate, not tax advice".
-- [ ] One `pickLosers` test for the flag.
+- [x] `web/src/lib/api.ts`: update the `Loser` type (`lossUsd`, `basisPartial`).
+- [x] `web/src/components/harvest/loser-table.tsx`: read `lossUsd`. When `basisPartial` is set, show a `warning` Badge with a Tooltip: "Part of this balance was transferred in; CoinGecko's average buy may not reflect its cost."
+- [x] `web/src/components/harvest/summary-stats.tsx`: no logic change, since it already reads `harvestableLossUsd`. Check that the copy still says "Estimate, not tax advice".
+- [x] One `pickLosers` test for the flag.
 - **Done when:**
   - `npm test` passes and the typecheck (server and web) is clean
   - in the browser with the test wallet: the summary's harvestable loss equals the sum of the table's Loss column, KMNO shows the badge, and Pnut's Loss matches the harvest drawer's 100% estimate to within price movement between calls
@@ -57,3 +57,4 @@
 - 2026-12-13: drafted. Cause verified live against `/onchain/wallets/{wallet}/pnl` for the test wallet `5g1m…dn8E`: `unrealized_pnl_usd` equals the net traded amount × (price − average buy), exact for SOL, AVA, DOOD and TSLAx. It diverges from held balance × (price − average buy) wherever tokens were transferred.
 - 2026-12-13: approved by the user (badge for transferred-in balances).
 - 2026-12-13: phase 1 done. `npm test` 16 pass (new case: loss on held balance, not net traded amount), server typecheck clean. Live `/api/losers` for `5g1m…dn8E`: Pnut `lossUsd` −2,188.79 (was −5,145.87), every row equals balance × (price − avgBuy), harvestableLossUsd −244,815.71 = sum of rows. Rows where CoinGecko's figure had the other sign (e.g. Fartcoin, pippin) now appear; phase 2 flags them. The web app still reads `unrealizedUsd` until phase 2.
+- 2026-12-13: phase 2 done. `npm test` 17 pass (new case: partial-basis flag, including net sold > bought), typecheck (server + web) clean, build ok. Headless Chrome on the built app with `5g1m…dn8E`: summary −$250,122.39 = table sum −$250,122.37 (cent rounding over 35 rows); 25 of 35 rows badged "Partial basis" incl. KMNO and TSLA; tooltip text shown on hover; Pnut row −$2,164.32 vs drawer 100% estimate −$2,222.47, a 0.4% price difference between CoinGecko's balances and token endpoints fetched at different times; console clean. Also changed copy that described the old figure: summary card caption, the table column (Unrealised → Loss) and the landing card's 'Find losses' text.

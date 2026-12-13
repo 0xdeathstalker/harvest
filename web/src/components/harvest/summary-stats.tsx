@@ -25,7 +25,7 @@ export function SummaryStats({ data, rate, onRate }: { data: LosersResponse; rat
   return (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr]">
       <Stat label="Harvestable loss" value={usd(loss)} className="text-loss sm:text-3xl">
-        Unrealised, across {data.losers.length} positions · per CoinGecko PnL
+        Held balance × (price − avg buy), {data.losers.length} positions · avg buy per CoinGecko
       </Stat>
       <Stat label="Estimated tax saved" value={usd(Math.abs(loss) * (rate / 100))}>
         <div className="flex items-center gap-2">
