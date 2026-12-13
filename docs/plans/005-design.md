@@ -1,6 +1,6 @@
 # 005 — Design (React + Vite + Tailwind + shadcn/ui)
 
-- **Status:** in-progress. Approved 13 Dec with **dark mode as the default**.
+- **Status:** done
 - **Owner:** agent
 - **Why:**
   - "Design and demo" is a judging criterion, and the 3-minute video shows the page throughout.
@@ -119,7 +119,7 @@ The preset `b27GcrRo` decides the base theme (colours, fonts, radius). The rules
 - **Done when:** each state can be triggered and looks intentional.
 
 ### Phase 5 — Screenshots (about 30m)
-- [ ] Capture: summary, twins, quote with guardrails, a blocked quote, success, log. Put them in `docs/screenshots/` and link them from the README.
+- [x] Capture: summary, twins, quote with guardrails, a blocked quote, log (success moved to plan 006 phase 4: it needs a real signed swap). Put them in `docs/screenshots/` and link them from the README.
 
 ## Risks
 - **Time** (about 8h total): if 14 Dec runs late, ship phases 1–3 and trim phase 4 to the main states.
@@ -157,3 +157,4 @@ The preset `b27GcrRo` decides the base theme (colours, fonts, radius). The rules
   - Fixed on the way: the drawer's "Connect a wallet to sign" was a dead end and now opens the wallet picker; the green verdict claimed "no mint or freeze authority" when CoinGecko reported "unknown"; errors after sending said "Not sent" and offered to sign again; one failed status check aborted confirmation; the sign error was hidden below the fold; white scrollbars in dark mode.
   - Not covered: the success state, which needs a real signed swap (plan 006 phase 4).
   - **Found, needs its own plan (money path):** harvesting SOL fails when the holding is wrapped SOL. CoinGecko reports the WSOL balance (20,564 in the test wallet), but the Jupiter build spends native SOL (1,032), so its simulation fails with "custom program error: 0x1". It fails before the wallet is asked to sign.
+- 2026-12-13: phase 5 done. Seven screenshots in `docs/screenshots/`, taken from the built app with live data, linked from the README. The success screenshot is deliberately missing rather than faked; take it during plan 006 phase 4. Plan done.

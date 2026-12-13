@@ -19,7 +19,7 @@ Every large change gets a plan here before code is written. That covers new feat
 | 002 | [Swap and signing](002-swap-and-signing.md) | in-progress | 14 Dec |
 | 003 | [Harvest record (CSV)](003-harvest-record.md) | done | 14 Dec |
 | 004 | [Polish and submission](004-polish-and-submission.md) | draft | 15 Dec |
-| 005 | [Design](005-design.md) | in-progress | 14 Dec |
+| 005 | [Design](005-design.md) | done | 14 Dec |
 | 006 | [Testing and verification](006-testing-and-verification.md) | draft | ongoing; gate on 15 Dec |
 | 007 | [Loss from the held balance](007-loss-from-held-balance.md) | done | 14 Dec |
 

@@ -52,7 +52,24 @@ npm run typecheck           # server and web
 
 ## Screenshots
 
-_TODO_
+Live data for a public, high-volume Solana wallet, captured 13 Dec 2026. No mocked numbers.
+
+**Harvestable losses and estimated tax saved**
+![Summary cards and the table of losing positions](docs/screenshots/02-summary.png)
+
+**Twins ranked by 30-day return correlation**
+![Three twin candidates for PENGU with their correlation](docs/screenshots/03-twins.png)
+
+**Quote with guardrails, before anything is signed**
+![Harvest drawer for PENGU into MEW with all checks passed](docs/screenshots/04-quote.png)
+
+**A swap Harvest blocks: 32% price impact**
+![Harvest drawer for Fartcoin into GOAT, blocked as too risky](docs/screenshots/05-quote-blocked.png)
+
+**Harvest log, built from the confirmed transaction and exported as CSV** (here, a past swap added by its signature)
+![Harvest log with one record and the Download CSV button](docs/screenshots/06-log.png)
+
+More: [connect screen](docs/screenshots/01-connect.png), [mobile](docs/screenshots/07-mobile.png).
 
 ---
 
