@@ -22,8 +22,8 @@
 - **Done when:** a PNG downloads, and every number on it comes from the session.
 
 ### Phase 3 — Deploy (moved to [plan 010](010-deploy-on-vercel.md))
-- [ ] Choose a host for the Node server, one that keeps the key server-side. Confirm the choice with the user first, since it's outward-facing.
-- [ ] Set `COINGECKO_API_KEY` as a host secret. Confirm the key isn't in the deployed bundle or logs.
+- [x] Choose a host for the Node server, one that keeps the key server-side. Confirm the choice with the user first, since it's outward-facing.
+- [x] Set `COINGECKO_API_KEY` as a host secret. Confirm the key isn't in the deployed bundle or logs.
 - **Done when:** the live URL runs the full flow end to end.
 
 ### Phase 4 — Submission package

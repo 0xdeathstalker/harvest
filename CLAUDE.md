@@ -36,7 +36,7 @@ Submission closes **15 Dec 2026, 23:59 UTC**. A working end-to-end demo beats co
 ## Engineering rules
 
 - Keep it simple: fewest files, no speculative abstractions, no new dependency for what a few lines can do.
-- **Server:** TypeScript on Node 22.18+, zero runtime dependencies.
+- **Server:** TypeScript on Node 22 (22.18 or later), zero runtime dependencies.
 - **Web app (`web/`):** React + Vite + Tailwind with shadcn/ui (preset `b27GcrRo`, Base UI; fonts Geist + Geist Mono). Rules:
   - every UI element comes from shadcn; follow `.claude/skills/shadcn/SKILL.md`, using semantic tokens and adding variants for status colours (`success`/`warning`/`block`; `text-loss`/`text-gain`/`text-warn` for amounts)
   - dark mode is the default
@@ -105,6 +105,7 @@ Node 22.18+ runs `.ts` directly (type stripping). Use only erasable TS syntax (n
 - `npm run dev`: API server at http://localhost:3000, auto-restarts on change, reads `.env`
 - `npm run dev:web`: web app at http://localhost:5173 with hot reload, proxies `/api` to :3000
 - `npm run build`, then `npm start`: the Node server serves `web/dist` and the API on one port
+- `npx vercel`: private preview; `npx vercel --prod`: the live app at https://harvest-eight-eta.vercel.app. **Ask the user before a production deploy.** Add new secret files to `.vercelignore` too: Vercel reads it instead of `.gitignore`
 - `npm test`: `node:test` checks for loser filtering, correlation, quote guardrails, BigInt amounts, fills, execution price, records, CSV and URL parsing
 - `npm run typecheck`: `tsc --noEmit`
 
@@ -125,7 +126,9 @@ Node 22.18+ runs `.ts` directly (type stripping). Use only erasable TS syntax (n
   - `buildSwapTx` (Jupiter lite API; never signs)
 - `src/solana.ts`: minimal RPC, `txStatus`, `getTransaction`
 - `src/record.ts` (all pure): `balanceDeltas`, `detectSwapMints`, `fillFromTx`, `priceAt`, `buildRecord`
-- `src/server.ts`: serves the built app from `web/dist` (path traversal blocked) and these endpoints:
+- `src/server.ts`: local server, only the port and `listen`
+- `api/index.ts`: the same handler as a Vercel function; `vercel.json` has the build, rewrites and time limit
+- `src/app.ts`: request handler. Serves the built app from `web/dist` (path traversal blocked; on Vercel the CDN does this) and these endpoints. Responses are `no-store`, except twins, which Vercel's CDN keeps for an hour:
   - `GET /api/losers?wallet=`
   - `GET /api/twins?mint=&coinId=`
   - `GET /api/quote?inputMint=&outputMint=&balanceRaw=&percent=`

@@ -40,7 +40,7 @@ One project, one URL, so no CORS setup. Local development doesn't change: `npm r
 - [x] `/api/twins`: let Vercel's CDN keep successful answers for an hour. Its price data is already cached for an hour, so results are no staler than today, and one visitor's lookup then speeds up the next visitor's. Errors are never cached.
 - [x] Never cache `/api/losers`, `/api/quote`, `/api/swap-tx`, `/api/tx-status` or `/api/fill`: balances, quotes and confirmations must be fresh.
 - [x] `findTwins`: fetch candidate prices a few at a time instead of one by one. The ranking must not change.
-- [ ] Vercel firewall (staged, not published): one rate limit rule per IP address on `losers`, `twins`, `quote` and `fill`, starting at 60 requests a minute. `tx-status` is left out, so a limit can't interrupt a swap being confirmed. **User** publishes the rule; the free plan allows one.
+- [x] Vercel firewall: one rate limit rule per IP address on `losers`, `twins`, `quote` and `fill`, starting at 60 requests a minute. `tx-status` is left out, so a limit can't interrupt a swap being confirmed. **User** publishes the rule; the free plan allows one.
 - [x] The app shows a clear "Too many requests, try again in a minute" message for a 429.
 - **Done when:**
   - first and repeat timings for `losers` and `twins` are logged below, with "Find twin" under 10 s on an empty cache
@@ -48,11 +48,11 @@ One project, one URL, so no CORS setup. Local development doesn't change: `npm r
   - after production is live: going over the limit returns 429, and `tx-status` still answers
 
 ### Phase 3 — go live
-- [ ] **Ask the user before the first production deploy**: it makes the app public.
-- [ ] Check that neither key appears in the browser bundle, API responses or function logs.
-- [ ] Run the main flow on the live URL at 1440px and 390px: landing, wallet, twins, quote, past swap by signature, CSV, Back button.
+- [x] **Ask the user before the first production deploy**: it makes the app public.
+- [x] Check that neither key appears in the browser bundle, API responses or function logs.
+- [x] Run the main flow on the live URL at 1440px and 390px: landing, wallet, twins, quote, past swap by signature, CSV, Back button.
 - [ ] Leave it idle for an hour, then time the first page load and the first "Analyse".
-- [ ] README: live link and a short deploy section. CLAUDE.md: layout and commands. Tick plan 004 phase 3.
+- [x] README: live link and a short deploy section. CLAUDE.md: layout and commands. Tick plan 004 phase 3.
 - **Done when:** someone without a Vercel login can use the live URL, and every check above is logged.
 
 ## Fallback
@@ -81,3 +81,8 @@ Render's free plan runs the existing server unchanged: a fresh clone installed, 
   - response headers: repeat `twins` calls are CDN hits; `losers`, `quote` and a 400 from `twins` are never cached
   - a 429 shows "Too many requests. Try again in a minute." with a Retry button (headless Chrome, stubbed response)
   - the rate limit rule is staged in Vercel's firewall but not published, so its live check moves to phase 3
+- 2026-12-13: phase 3: live at https://harvest-eight-eta.vercel.app after the user approved it. Previews and per-deployment URLs still need the owner's login.
+  - rate limit published: of 80 quick requests, 60 were answered and 20 got a 429; `tx-status` and the page kept working, and requests worked again after a minute. It was published a few minutes after the site became public, because the first publish attempt failed and the remaining steps ran anyway.
+  - headless Chrome on the live URL at 1440px and 390px: landing, wallet, twins, quote, Back, past swap by signature, CSV and refresh all work, with no console or network errors and no sideways scroll
+  - neither key appears in the browser bundle, API responses, function error logs or git history
+  - still open: timing after an idle hour; signing with a real wallet (plan 006 phase 4)

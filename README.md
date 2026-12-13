@@ -4,11 +4,13 @@
 
 Built for the [Long Tail hackathon](https://superteam.fun/earn/hackathon/long-tail/) (CoinGecko API × Superteam), Trading & Financial Markets track.
 
+**Live app:** https://harvest-eight-eta.vercel.app · [try it with the public wallet from the screenshots](https://harvest-eight-eta.vercel.app/w/5g1mPDQMYUc7ic4DwaSGHkvgdykbFZsjiswR8eKfdn8E), no wallet connection needed.
+
 > Estimate, not tax advice. Check your jurisdiction.
 
 ## Setup
 
-Requires Node 22.18+. The server runs TypeScript natively with zero runtime dependencies. The web app is React + Vite + Tailwind with shadcn/ui, in `web/`.
+Requires Node 22 (22.18 or later). The server runs TypeScript natively with zero runtime dependencies. The web app is React + Vite + Tailwind with shadcn/ui, in `web/`.
 
 ```bash
 npm install                 # server dev tools (typescript)
@@ -26,7 +28,17 @@ npm test                    # node:test checks for the money and maths code
 npm run typecheck           # server and web
 ```
 
-**Try it without connecting a wallet:** with the app running, open http://localhost:3000/w/5g1mPDQMYUc7ic4DwaSGHkvgdykbFZsjiswR8eKfdn8E, the public wallet in the screenshots. Every wallet has its own link, `/w/<address>`.
+Every wallet has its own link, `/w/<address>`, and can be analysed without connecting it.
+
+## Deployment
+
+The live app runs on Vercel as one project: the Vite build is served from the CDN, and `api/index.ts` runs the same server code as a function (see `vercel.json`).
+
+- Set `COINGECKO_API_KEY` and `SOLANA_RPC_URL` as secrets in the Vercel project. They're only read on the server.
+- Deploy with `npx vercel` (private preview) or `npx vercel --prod`.
+- A firewall rule limits each IP address to 60 API requests a minute. Swap confirmation isn't limited.
+
+Any Node 22 host also works: `npm run build`, then `npm start`.
 
 ## How Coingecko API is used
 
