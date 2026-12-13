@@ -8,6 +8,7 @@ import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader,
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
 import { Progress } from "@/components/ui/progress"
 import { Skeleton } from "@/components/ui/skeleton"
+import { Spinner } from "@/components/ui/spinner"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { api, type Loser, type Twin, type TwinsResponse } from "@/lib/api"
@@ -71,9 +72,15 @@ function TwinPanel({ loser, state, onRetry, onHarvest }: { loser: Loser; state: 
       </CardHeader>
       <CardContent>
         {state.status === "loading" && (
-          <div className="grid gap-4 md:grid-cols-2">
-            <Skeleton className="h-44 rounded-2xl" />
-            <Skeleton className="h-44 rounded-2xl" />
+          <div className="flex flex-col gap-3" aria-busy="true">
+            <div className="grid gap-4 md:grid-cols-2">
+              <Skeleton className="h-44 rounded-2xl" />
+              <Skeleton className="h-44 rounded-2xl" />
+            </div>
+            <p className="flex items-center gap-2 text-xs text-muted-foreground">
+              <Spinner className="size-3.5" />
+              Ranking candidates by 30-day return correlation…
+            </p>
           </div>
         )}
         {state.status === "error" && (

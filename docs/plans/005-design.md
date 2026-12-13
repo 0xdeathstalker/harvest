@@ -107,15 +107,15 @@ The preset `b27GcrRo` decides the base theme (colours, fonts, radius). The rules
 - **Done when:** the full flow looks finished at 1440px and 390px widths.
 
 ### Phase 4 — States and accessibility (about 1.5h)
-- [ ] Loading skeletons. Empty states: no losers, no twin, no route.
-- [ ] Error states with retry.
-- [ ] Wallet states:
+- [x] Loading skeletons. Empty states: no losers, no twin, no route.
+- [x] Error states with retry.
+- [x] Wallet states:
   - not installed
   - analysed address differs from the connected wallet
   - user rejected
   - transaction failed
   - confirmation timeout
-- [ ] Keyboard path through the whole flow, visible focus, `aria-live` status, AA contrast, reduced motion.
+- [x] Keyboard path through the whole flow, visible focus, `aria-live` status, AA contrast, reduced motion.
 - **Done when:** each state can be triggered and looks intentional.
 
 ### Phase 5 — Screenshots (about 30m)
@@ -149,3 +149,11 @@ The preset `b27GcrRo` decides the base theme (colours, fonts, radius). The rules
   - Not yet verified: signing with a real wallet (plan 006 phase 4).
 - 2026-12-13: fonts switched to Geist (sans) and Geist Mono (mono) at the user's request: `@fontsource-variable/inter` replaced by `@fontsource-variable/geist` and `@fontsource-variable/geist-mono`.
 - 2026-12-13: the loss-figure mismatch above is resolved by plan 007: every loss figure is now balance × (price − average buy).
+- 2026-12-13: phase 4 done. Checked in headless Chrome on the built app:
+  - Keyboard only (Tab, Enter, Space, arrows, Escape), from wallet input to sign button: every step reachable, every focused element has a visible ring, focus stays in the drawer and returns to its trigger on Escape.
+  - States triggered with a fake injected wallet and stubbed API responses (nothing signed or broadcast): wallet not installed, analysis error, no losers, twin error, no twin, no route, swap build failure, rejected, failed onchain, confirmation timeout, wrong wallet.
+  - AA contrast computed for 22 text/background pairs per theme: lowest 5.23 dark, 4.59 light (light `warn`, `gain`, `destructive` and `muted-foreground` darkened to pass).
+  - Reduced motion: drawer animation drops to 0.01 ms.
+  - Fixed on the way: the drawer's "Connect a wallet to sign" was a dead end and now opens the wallet picker; the green verdict claimed "no mint or freeze authority" when CoinGecko reported "unknown"; errors after sending said "Not sent" and offered to sign again; one failed status check aborted confirmation; the sign error was hidden below the fold; white scrollbars in dark mode.
+  - Not covered: the success state, which needs a real signed swap (plan 006 phase 4).
+  - **Found, needs its own plan (money path):** harvesting SOL fails when the holding is wrapped SOL. CoinGecko reports the WSOL balance (20,564 in the test wallet), but the Jupiter build spends native SOL (1,032), so its simulation fails with "custom program error: 0x1". It fails before the wallet is asked to sign.

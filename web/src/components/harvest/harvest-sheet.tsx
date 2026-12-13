@@ -28,6 +28,7 @@ import { api, fetchRecord, waitForConfirmation, type HarvestRecord, type Loser, 
 import { amount, pct, price, shortAddress, solscanTx, usd } from "@/lib/format"
 import { useIsMobile } from "@/lib/use-is-mobile"
 import { TokenAvatar } from "./token-avatar"
+import { WalletPickerDialog } from "./wallet-button"
 
 const PERCENTS = [25, 50, 100] as const
 
@@ -43,6 +44,7 @@ type SignState =
   | { step: "confirming"; signature: string; seen: string }
   | { step: "done"; signature: string; record: HarvestRecord | null; recordError?: string }
   | { step: "timeout"; signature: string }
+  | { step: "failed"; signature: string } // landed onchain but reverted
   | { step: "error"; error: string }
 
 function decodeTx(b64: string) {
@@ -51,6 +53,19 @@ function decodeTx(b64: string) {
 
 function Verdict({ quote }: { quote: Quote }) {
   const { verdict, reasons } = quote.check
+  const { mintAuthority, freezeAuthority } = quote.out.safety
+  // Only claim what CoinGecko actually reported: "unknown" is not "no".
+  if (verdict === "ok" && (mintAuthority !== "no" || freezeAuthority !== "no"))
+    return (
+      <Alert variant="warning">
+        <TriangleAlertIcon />
+        <AlertTitle>Price checks passed, token safety not fully known</AlertTitle>
+        <AlertDescription>
+          Price impact is under 2% and you receive within 3% of CoinGecko market value. CoinGecko doesn't report whether the
+          twin has a mint or freeze authority, so check the token before signing.
+        </AlertDescription>
+      </Alert>
+    )
   if (verdict === "ok")
     return (
       <Alert variant="success">
@@ -139,6 +154,7 @@ export function HarvestSheet({
   const [override, setOverride] = useState(false)
   const [sign, setSign] = useState<SignState>({ step: "idle" })
   const [reload, setReload] = useState(0)
+  const [pickerOpen, setPickerOpen] = useState(false)
 
   useEffect(() => {
     let live = true
@@ -157,7 +173,7 @@ export function HarvestSheet({
   // Realised loss estimate uses the same method as the CSV record: amount × (CoinGecko price − average buy).
   const lossEstimate = q && loser.avgBuyUsd != null ? q.in.valueUsd - q.in.amount * loser.avgBuyUsd : null
   const busy = ["building", "approve", "confirming"].includes(sign.step)
-  const finished = sign.step === "done" || sign.step === "timeout"
+  const finished = sign.step === "done" || sign.step === "timeout" || sign.step === "failed"
   const sameWallet = connected === analysedWallet
   const canSign = !!q && sameWallet && (q.check.verdict !== "block" || override) && !busy && !finished
 
@@ -170,19 +186,31 @@ export function HarvestSheet({
     return "Sign in wallet"
   }, [connected, sameWallet, sign.step])
 
+  const announcement = busy
+    ? signLabel
+    : sign.step === "done"
+      ? "Harvest confirmed."
+      : sign.step === "failed"
+        ? "The swap failed onchain."
+        : sign.step === "timeout"
+          ? "The swap is not confirmed yet."
+          : ""
+
   async function onSign() {
     if (!q || !connected) return
+    let walletAsked = false // before this, nothing can have been sent
     try {
       setSign({ step: "building" })
       const built = await api.swapTx(q.quote, connected)
       const tx = decodeTx(built.swapTransaction)
       setSign({ step: "approve" })
+      walletAsked = true
       const signature = await sendTransaction(tx, MAINNET)
       setSign({ step: "confirming", signature, seen: "sent" })
       const status = await waitForConfirmation(signature, (s) =>
         setSign((cur) => (cur.step === "confirming" ? { ...cur, seen: s.status } : cur))
       )
-      if (status.failed) throw new Error("Transaction failed onchain: " + JSON.stringify(status.error))
+      if (status.failed) return setSign({ step: "failed", signature })
       if (status.status === "pending") return setSign({ step: "timeout", signature })
       setSign({ step: "done", signature, record: null })
       toast.add({ title: "Harvested", description: `${loser.symbol} into ${q.out.symbol}. Building your record…`, type: "success" })
@@ -195,8 +223,13 @@ export function HarvestSheet({
       }
     } catch (e) {
       const msg = (e as Error).message ?? String(e)
-      const rejected = /reject|denied|cancel/i.test(msg)
-      setSign({ step: "error", error: rejected ? "You rejected the request in your wallet. Nothing was sent." : msg })
+      const rejected = walletAsked && /reject|denied|cancel/i.test(msg)
+      const error = rejected
+        ? "You rejected the request in your wallet. Nothing was sent."
+        : walletAsked
+          ? `${msg} Check your wallet's recent activity before trying again.`
+          : `${msg} Nothing was sent.`
+      setSign({ step: "error", error })
       if (rejected) toast.add({ title: "Request rejected", description: "Nothing was sent. You can sign again.", type: "info" })
     }
   }
@@ -217,20 +250,24 @@ export function HarvestSheet({
         </SheetHeader>
 
         <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-5 py-5">
-          {sign.step === "done" || sign.step === "timeout" ? (
+          {sign.step === "done" || sign.step === "timeout" || sign.step === "failed" ? (
             <div className="flex flex-col items-center gap-3 py-6 text-center">
               {sign.step === "done" ? (
                 <CircleCheckIcon className="size-10 text-gain" />
+              ) : sign.step === "failed" ? (
+                <OctagonXIcon className="size-10 text-destructive" />
               ) : (
                 <TriangleAlertIcon className="size-10 text-warn" />
               )}
-              <h3 className="text-lg font-semibold">{sign.step === "done" ? "Harvested" : "Not confirmed after 90s"}</h3>
+              <h3 className="text-lg font-semibold">{sign.step === "done" ? "Harvested" : sign.step === "failed" ? "The swap failed onchain" : "Not confirmed yet"}</h3>
               <p className="text-sm text-muted-foreground">
                 {sign.step === "done"
                   ? sign.record
                     ? `Sold ${amount(sign.record.sold_amount)} ${sign.record.sold_symbol} for ${amount(sign.record.received_amount)} ${sign.record.received_symbol}, as confirmed onchain.`
                     : sign.recordError ?? "Building your record from the confirmed transaction…"
-                  : "It may still land. Check Solscan, or add it later from the harvest log by signature."}
+                  : sign.step === "failed"
+                    ? "Nothing was swapped and your tokens are unchanged. Only the network fee was charged. Prices may have moved past the slippage limit; close this and get a fresh quote."
+                    : "It may still land, so don't sign again yet. Check Solscan, then add it from the harvest log by signature."}
               </p>
               {sign.step === "done" && sign.record && (
                 <div className="flex w-full justify-between rounded-xl border px-4 py-3 text-sm">
@@ -354,16 +391,8 @@ export function HarvestSheet({
                     </Alert>
                   )}
 
-                  {sign.step === "error" && (
-                    <Alert variant="destructive">
-                      <OctagonXIcon />
-                      <AlertTitle>Not sent</AlertTitle>
-                      <AlertDescription>{sign.error}</AlertDescription>
-                    </Alert>
-                  )}
-
                   {sign.step === "confirming" && (
-                    <div className="flex flex-col gap-1.5 rounded-xl border px-4 py-3 text-sm" aria-live="polite">
+                    <div className="flex flex-col gap-1.5 rounded-xl border px-4 py-3 text-sm">
                       <span className="flex items-center gap-2"><CheckIcon className="size-4 text-gain" />Sent</span>
                       <span className="flex items-center gap-2">
                         {sign.seen === "sent" ? <Spinner /> : <CheckIcon className="size-4 text-gain" />}Processed
@@ -392,7 +421,14 @@ export function HarvestSheet({
             </Button>
           ) : (
             <>
-              <Button size="lg" className="w-full" disabled={!canSign} onClick={onSign}>
+              {sign.step === "error" && (
+                <Alert variant="destructive">
+                  <OctagonXIcon />
+                  <AlertTitle>Swap not completed</AlertTitle>
+                  <AlertDescription className="break-words">{sign.error}</AlertDescription>
+                </Alert>
+              )}
+              <Button size="lg" className="w-full" disabled={connected ? !canSign : false} onClick={connected ? onSign : () => setPickerOpen(true)}>
                 {busy ? <Spinner data-icon="inline-start" /> : <WalletIcon data-icon="inline-start" />}
                 {signLabel}
               </Button>
@@ -402,6 +438,8 @@ export function HarvestSheet({
             </>
           )}
         </SheetFooter>
+        <p role="status" className="sr-only">{announcement}</p>
+        <WalletPickerDialog open={pickerOpen} onOpenChange={setPickerOpen} />
       </SheetContent>
     </Sheet>
   )

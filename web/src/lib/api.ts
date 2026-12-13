@@ -120,9 +120,10 @@ export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 // Poll until confirmed or failed; "pending" after ~90s means the caller should tell the user to check Solscan.
 export async function waitForConfirmation(signature: string, onStatus?: (s: TxStatus) => void): Promise<TxStatus> {
   for (let i = 0; i < 45; i++) {
-    const s = await api.txStatus(signature)
-    onStatus?.(s)
-    if (s.failed || s.status === "confirmed" || s.status === "finalized") return s
+    // The swap is already sent, so a failed status check only means "don't know yet": keep polling.
+    const s = await api.txStatus(signature).catch(() => null)
+    if (s) onStatus?.(s)
+    if (s && (s.failed || s.status === "confirmed" || s.status === "finalized")) return s
     await sleep(2000)
   }
   return { status: "pending", failed: false, error: null }
