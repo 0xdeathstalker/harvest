@@ -1,6 +1,6 @@
 # 007 — Loss from the held balance, not CoinGecko's unrealised PnL
 
-- **Status:** approved
+- **Status:** in-progress
 - **Owner:** agent
 - **Why:** The summary's "Harvestable loss" and "Tax saved" figures, and the loser table's Loss column, use CoinGecko's `unrealized_pnl_usd`. That figure doesn't measure what the user can actually sell:
   - It is `(total_buy_token_amount − total_sell_token_amount) × (price − average_buy_price_usd)`, so it uses the **net traded amount**. Checked live on 2026-12-13 for the test wallet; it matches to the cent for SOL, AVA, DOOD and TSLAx.
@@ -18,15 +18,15 @@
 ## Phases
 
 ### Phase 1 — compute the loss on the held balance (server)
-- [ ] `src/coingecko.ts`: `TokenPnl` drops `unrealizedUsd`. It keeps `avgBuyUsd` and adds `netBought` (`total_buy_token_amount − total_sell_token_amount`), which phase 2 uses.
-- [ ] `src/harvest.ts` `pickLosers`:
+- [x] `src/coingecko.ts`: `TokenPnl` drops `unrealizedUsd`. It keeps `avgBuyUsd` and adds `netBought` (`total_buy_token_amount − total_sell_token_amount`), which phase 2 uses.
+- [x] `src/harvest.ts` `pickLosers`:
   - a holding is a loser when `avgBuyUsd` is set and `priceUsd < avgBuyUsd`
   - `lossUsd = balance × (priceUsd − avgBuyUsd)`
   - stablecoin and dust filters unchanged
   - sorted biggest loss first
   - `Loser.unrealizedUsd` is renamed `lossUsd`
-- [ ] `findLosers`: `harvestableLossUsd` sums `lossUsd`. `realizedPnlUsd` stays CoinGecko's total, which is a different figure and unaffected.
-- [ ] `test/harvest.test.ts`: update the `pickLosers` fixtures and add one case where CoinGecko's net amount differs from the balance, so the test fails if the old figure creeps back.
+- [x] `findLosers`: `harvestableLossUsd` sums `lossUsd`. `realizedPnlUsd` stays CoinGecko's total, which is a different figure and unaffected.
+- [x] `test/harvest.test.ts`: update the `pickLosers` fixtures and add one case where CoinGecko's net amount differs from the balance, so the test fails if the old figure creeps back.
 - **Done when:**
   - `npm test` passes
   - `/api/losers` for the test wallet gives Pnut a `lossUsd` of about −$2,189 (balance × (price − average buy) at request time), not −$5,146
@@ -56,3 +56,4 @@
 ## Log
 - 2026-12-13: drafted. Cause verified live against `/onchain/wallets/{wallet}/pnl` for the test wallet `5g1m…dn8E`: `unrealized_pnl_usd` equals the net traded amount × (price − average buy), exact for SOL, AVA, DOOD and TSLAx. It diverges from held balance × (price − average buy) wherever tokens were transferred.
 - 2026-12-13: approved by the user (badge for transferred-in balances).
+- 2026-12-13: phase 1 done. `npm test` 16 pass (new case: loss on held balance, not net traded amount), server typecheck clean. Live `/api/losers` for `5g1m…dn8E`: Pnut `lossUsd` −2,188.79 (was −5,145.87), every row equals balance × (price − avgBuy), harvestableLossUsd −244,815.71 = sum of rows. Rows where CoinGecko's figure had the other sign (e.g. Fartcoin, pippin) now appear; phase 2 flags them. The web app still reads `unrealizedUsd` until phase 2.

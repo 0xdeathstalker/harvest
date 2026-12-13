@@ -7,20 +7,22 @@ export const MIN_VALUE_USD = 1; // ignore dust positions
 export const MIN_OVERLAP_DAYS = 14; // minimum shared daily returns for a correlation to count
 export const MIN_TWIN_TRADERS_24H = 50; // a twin must be liquid enough to actually buy into
 
-export type Loser = Holding & { unrealizedUsd: number; avgBuyUsd: number | null };
+export type Loser = Holding & { lossUsd: number; avgBuyUsd: number };
 
-// Pure: holdings with a CoinGecko-reported unrealized loss, stablecoins and dust excluded. Biggest loss first.
+// Pure: holdings priced below CoinGecko's average buy, stablecoins and dust excluded. Biggest loss first.
+// Loss is on the balance actually held: balance × (price − average buy). Not CoinGecko's unrealized_pnl_usd,
+// which uses the net traded amount and ignores transfers (plan 007).
 export function pickLosers(holdings: Holding[], pnl: TokenPnl[], stables: Set<string>): Loser[] {
   const byMint = new Map(pnl.map((p) => [p.mint, p]));
   const losers: Loser[] = [];
   for (const h of holdings) {
-    const p = byMint.get(h.mint);
-    if (!p || p.unrealizedUsd == null || p.unrealizedUsd >= 0) continue;
+    const avgBuyUsd = byMint.get(h.mint)?.avgBuyUsd;
+    if (avgBuyUsd == null || !(h.priceUsd < avgBuyUsd)) continue;
     if (h.valueUsd < MIN_VALUE_USD) continue;
     if (h.coinId && stables.has(h.coinId)) continue;
-    losers.push({ ...h, unrealizedUsd: p.unrealizedUsd, avgBuyUsd: p.avgBuyUsd });
+    losers.push({ ...h, lossUsd: h.balance * (h.priceUsd - avgBuyUsd), avgBuyUsd });
   }
-  return losers.sort((a, b) => a.unrealizedUsd - b.unrealizedUsd);
+  return losers.sort((a, b) => a.lossUsd - b.lossUsd);
 }
 
 export async function findLosers(wallet: string) {
@@ -29,7 +31,7 @@ export async function findLosers(wallet: string) {
   return {
     wallet,
     realizedPnlUsd: pnl.realizedUsd, // gains a harvested loss could offset
-    harvestableLossUsd: losers.reduce((s, l) => s + l.unrealizedUsd, 0),
+    harvestableLossUsd: losers.reduce((s, l) => s + l.lossUsd, 0),
     losers,
   };
 }

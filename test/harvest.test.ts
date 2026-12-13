@@ -2,16 +2,23 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { pickLosers, returnCorrelation, MIN_OVERLAP_DAYS } from "../src/harvest.ts";
 
-const h = (mint: string, coinId: string | null, valueUsd: number) => ({
-  mint, coinId, symbol: mint, name: mint, balance: 1, balanceRaw: "1", priceUsd: valueUsd, valueUsd,
+// valueUsd = balance × price
+const h = (mint: string, coinId: string | null, priceUsd: number, balance = 10) => ({
+  mint, coinId, symbol: mint, name: mint, balance, balanceRaw: String(balance), priceUsd, valueUsd: balance * priceUsd,
 });
-const p = (mint: string, unrealizedUsd: number | null) => ({ mint, unrealizedUsd, realizedUsd: 0, avgBuyUsd: 1 });
+const p = (mint: string, avgBuyUsd: number | null, netBought = 10) => ({ mint, realizedUsd: 0, avgBuyUsd, netBought });
 
 test("pickLosers: keeps only real losses; drops gains, stablecoins, dust, missing PnL; biggest loss first", () => {
-  const holdings = [h("A", "a", 100), h("B", "b", 50), h("USDT", "tether", 1000), h("D", "d", 0.5), h("G", "g", 10), h("N", null, 20)];
-  const pnl = [p("A", -40), p("B", -90), p("USDT", -5), p("D", -3), p("G", 12), p("N", null)];
+  const holdings = [h("A", "a", 10), h("B", "b", 5), h("USDT", "tether", 0.99), h("D", "d", 0.01), h("G", "g", 2), h("N", null, 3)];
+  const pnl = [p("A", 12), p("B", 20), p("USDT", 1), p("D", 1), p("G", 1), p("N", null)];
   const losers = pickLosers(holdings, pnl, new Set(["tether"]));
-  assert.deepEqual(losers.map((l) => l.mint), ["B", "A"]);
+  assert.deepEqual(losers.map((l) => [l.mint, l.lossUsd]), [["B", -150], ["A", -20]]);
+});
+
+test("pickLosers: loss is on the held balance, not the net traded amount", () => {
+  // 1000 bought net through trades, only 10 still held: loss = 10 × (5 − 20)
+  const [l] = pickLosers([h("A", "a", 5)], [p("A", 20, 1000)], new Set());
+  assert.equal(l.lossUsd, -150);
 });
 
 const DAY = 86400;
