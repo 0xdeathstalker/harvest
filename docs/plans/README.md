@@ -24,6 +24,7 @@ Every large change gets a plan here before code is written. That covers new feat
 | 007 | [Loss from the held balance](007-loss-from-held-balance.md) | done | 14 Dec |
 | 008 | [Wrapped SOL and realised PnL](008-wrapped-sol-and-realised-pnl.md) | in-progress | 14 Dec |
 | 009 | [URLs and the Back button](009-urls-and-back-button.md) | done | 14 Dec |
+| 010 | [Deploy on Vercel](010-deploy-on-vercel.md) | draft | 14 Dec |
 
 **Suggested order:**
 1. 006 phases 1–2 (scripts, about 1h)
