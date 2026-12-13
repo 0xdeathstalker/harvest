@@ -1,8 +1,9 @@
 import { mkdir, readFile, writeFile, stat } from "node:fs/promises";
 import { createHash } from "node:crypto";
+import { tmpdir } from "node:os";
 
 const BASE = "https://pro-api.coingecko.com/api/v3";
-const CACHE_DIR = ".cache/coingecko";
+const CACHE_DIR = process.env.VERCEL ? `${tmpdir()}/coingecko` : ".cache/coingecko"; // Vercel's disk is read-only except the temp folder
 
 // GET a CoinGecko Pro endpoint. `ttlSec` > 0 caches the response on disk for that long
 // (saves rate limit for slow-changing data: coin list, categories, daily candles).
@@ -26,8 +27,10 @@ export async function cgGet(path: string, ttlSec = 0): Promise<any> {
     if (!res.ok) throw new Error(`CoinGecko ${res.status} on ${path.split("?")[0]}: ${(await res.text()).slice(0, 200)}`);
     const json = await res.json();
     if (ttlSec > 0) {
-      await mkdir(CACHE_DIR, { recursive: true });
-      await writeFile(file, JSON.stringify(json));
+      // The answer is already here: a full or read-only disk must not fail the request.
+      await mkdir(CACHE_DIR, { recursive: true })
+        .then(() => writeFile(file, JSON.stringify(json)))
+        .catch((e) => console.warn("CoinGecko cache not written:", e.message));
     }
     return json;
   }

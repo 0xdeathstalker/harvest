@@ -1,0 +1,154 @@
+import { readFile, stat } from "node:fs/promises";
+import { extname, join, resolve, sep } from "node:path";
+import type { IncomingMessage, ServerResponse } from "node:http";
+import { findLosers, findTwins } from "./harvest.ts";
+import { quoteHarvest, buildSwapTx, amountFromPercent, PERCENTS, tokenMarket } from "./swap.ts";
+import { txStatus, getTransaction } from "./solana.ts";
+import { fillFromTx, priceAt, buildRecord, detectSwapMints } from "./record.ts";
+import { minuteCandlesBefore, walletPnl } from "./coingecko.ts";
+
+const BASE58_ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+const COIN_ID = /^[a-z0-9-]{1,100}$/;
+const SIGNATURE = /^[1-9A-HJ-NP-Za-km-z]{64,90}$/;
+const MAX_BODY = 64 * 1024;
+
+// Built web app (npm run build). Unknown paths fall back to index.html; the app has one page.
+const DIST = resolve("web/dist");
+const TYPES: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".woff2": "font/woff2",
+  ".ico": "image/x-icon",
+};
+
+async function serveStatic(pathname: string, res: ServerResponse) {
+  const file = resolve(DIST, "." + decodeURIComponent(pathname));
+  const safe = file === DIST || file.startsWith(DIST + sep); // block ../ path traversal
+  const isFile = safe && (await stat(file).catch(() => null))?.isFile();
+  if (!isFile && extname(file)) {
+    res.writeHead(404, { "content-type": "text/plain" });
+    return res.end("Not found");
+  }
+  const target = isFile ? file : join(DIST, "index.html");
+  const body = await readFile(target).catch(() => null);
+  if (!body) {
+    res.writeHead(503, { "content-type": "text/plain" });
+    return res.end("Web app not built. Run: npm run build");
+  }
+  const immutable = target.includes(join(DIST, "assets")); // Vite hashes these file names
+  res.writeHead(200, {
+    "content-type": TYPES[extname(target)] ?? "application/octet-stream",
+    "cache-control": immutable ? "public, max-age=31536000, immutable" : "no-cache",
+  });
+  res.end(body);
+}
+
+async function readBody(req: IncomingMessage): Promise<string> {
+  let body = "";
+  for await (const chunk of req) {
+    body += chunk;
+    if (body.length > MAX_BODY) throw new Error("Request body too large");
+  }
+  return body;
+}
+
+// Every request, locally (server.ts) and on Vercel (api/index.ts, where the CDN serves the web app itself).
+export async function handle(req: IncomingMessage, res: ServerResponse) {
+  const url = new URL(req.url ?? "/", "http://localhost");
+  const q = url.searchParams;
+  const send = (status: number, body: unknown) => {
+    res.writeHead(status, { "content-type": "application/json" });
+    res.end(JSON.stringify(body));
+  };
+
+  try {
+    if (url.pathname === "/api/losers") {
+      const wallet = q.get("wallet") ?? "";
+      if (!BASE58_ADDRESS.test(wallet)) return send(400, { error: "Invalid Solana address" });
+      return send(200, { ...(await findLosers(wallet)), attribution: "Data by Coingecko API" });
+    }
+
+    if (url.pathname === "/api/twins") {
+      const mint = q.get("mint") ?? "";
+      const coinId = q.get("coinId") || null;
+      if (!BASE58_ADDRESS.test(mint)) return send(400, { error: "Invalid mint" });
+      if (coinId && !COIN_ID.test(coinId)) return send(400, { error: "Invalid coin id" });
+      return send(200, { ...(await findTwins({ mint, coinId })), attribution: "Data by Coingecko API" });
+    }
+
+    if (url.pathname === "/api/quote") {
+      const inputMint = q.get("inputMint") ?? "";
+      const outputMint = q.get("outputMint") ?? "";
+      if (!BASE58_ADDRESS.test(inputMint) || !BASE58_ADDRESS.test(outputMint)) return send(400, { error: "Invalid mint" });
+      const balanceRaw = q.get("balanceRaw") ?? "";
+      const percent = Number(q.get("percent"));
+      if (!/^\d+$/.test(balanceRaw) || !(PERCENTS as readonly number[]).includes(percent)) return send(400, { error: "Invalid amount" });
+      const amountRaw = amountFromPercent(balanceRaw, percent);
+      if (amountRaw === "0") return send(400, { error: "Amount rounds to zero" });
+      return send(200, { ...(await quoteHarvest(inputMint, outputMint, amountRaw)), attribution: "Data by Coingecko API" });
+    }
+
+    if (url.pathname === "/api/swap-tx" && req.method === "POST") {
+      let body: any;
+      try {
+        body = JSON.parse(await readBody(req));
+      } catch {
+        return send(400, { error: "Invalid JSON body" });
+      }
+      if (!BASE58_ADDRESS.test(body.userPublicKey ?? "")) return send(400, { error: "Invalid userPublicKey" });
+      if (!body.quote?.inputMint) return send(400, { error: "Missing quote" });
+      return send(200, await buildSwapTx(body.quote, body.userPublicKey));
+    }
+
+    if (url.pathname === "/api/tx-status") {
+      const signature = q.get("signature") ?? "";
+      if (!SIGNATURE.test(signature)) return send(400, { error: "Invalid signature" });
+      return send(200, await txStatus(signature));
+    }
+
+    if (url.pathname === "/api/fill") {
+      const signature = q.get("signature") ?? "";
+      const wallet = q.get("wallet") ?? "";
+      let inMint = q.get("inMint") ?? "";
+      let outMint = q.get("outMint") ?? "";
+      if (!SIGNATURE.test(signature)) return send(400, { error: "Invalid signature" });
+      // inMint/outMint are optional: omitted = detect from the transaction (importing a past swap)
+      if (![wallet, ...(inMint || outMint ? [inMint, outMint] : [])].every((a) => BASE58_ADDRESS.test(a))) return send(400, { error: "Invalid address" });
+      const tx = await getTransaction(signature);
+      if (!tx) return send(409, { error: "Transaction not found yet; retry shortly" });
+      if (!inMint) {
+        const detected = detectSwapMints(tx, wallet);
+        if (!detected) return send(422, { error: "Not a single-token swap for this wallet" });
+        ({ inMint, outMint } = detected);
+      }
+      let fill;
+      try {
+        fill = fillFromTx(tx, wallet, inMint, outMint);
+      } catch (e) {
+        return send(422, { error: (e as Error).message });
+      }
+      const [inM, outM, inCandles, outCandles, pnl] = await Promise.all([
+        tokenMarket(inMint), tokenMarket(outMint),
+        minuteCandlesBefore(inMint, fill.blockTime), minuteCandlesBefore(outMint, fill.blockTime),
+        walletPnl(wallet),
+      ]);
+      const avgBuy = pnl.find((t) => t.mint === inMint)?.avgBuyUsd ?? null;
+      const record = buildRecord(
+        signature, wallet, fill,
+        { mint: inMint, symbol: inM.symbol, priceUsd: priceAt(inCandles, fill.blockTime) },
+        { mint: outMint, symbol: outM.symbol, priceUsd: priceAt(outCandles, fill.blockTime) },
+        avgBuy,
+      );
+      return send(200, { record, attribution: "Data by Coingecko API" });
+    }
+
+    if (url.pathname.startsWith("/api/")) return send(404, { error: "Not found" });
+    return serveStatic(url.pathname, res);
+  } catch (e) {
+    console.error(e);
+    send(502, { error: (e as Error).message });
+  }
+}

@@ -1,0 +1,11 @@
+# Vercel reads this file instead of .gitignore, so secrets must be listed here too.
+.env
+.env.*
+node_modules
+.cache
+.claude
+.vercel
+mockups
+docs
+web/dist
+*.tsbuildinfo

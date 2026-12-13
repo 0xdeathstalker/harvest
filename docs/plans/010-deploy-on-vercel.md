@@ -1,10 +1,10 @@
 # 010 — Deploy frontend and backend on Vercel
 
-- **Status:** draft
+- **Status:** in-progress
 - **Owner:** agent (code, checks) and user (accounts, secrets, approvals)
 - **Why:** the submission needs a live link. Judges may open it at any time until 22 Dec, and a free Render service sleeps after 15 idle minutes and takes about a minute to wake. On Vercel the page comes from a CDN and the backend usually starts in a second or two. The user chose Vercel on 2026-12-13.
 - **Replaces:** plan 004 phase 3.
-- **Size:** about 2 hours. **Time limit:** if phase 1 isn't working after 2 hours, use the fallback below.
+- **Time limit:** if phase 1 isn't working after 2 hours, use the fallback below.
 - **Out of scope:**
   - Next.js. The frontend stays on Vite, and Vercel functions don't need a framework.
   - Any change to loss, quote, swap or signing logic.
@@ -21,22 +21,22 @@ One project, one URL, so no CORS setup. Local development doesn't change: `npm r
 
 ## Phases
 
-### Phase 1 — run on Vercel, private preview (about 1h)
-- [ ] `src/server.ts`: move the request handler to `src/app.ts` and export it. `server.ts` keeps only the port and `listen`.
-- [ ] `api/index.ts` (new): default-exports that handler.
-- [ ] `vercel.json` (new): install and build commands for `web/`, output folder `web/dist`, a 60 s function limit, and rewrites. `/api/*` goes to the function, and paths without a file extension go to `index.html`.
-- [ ] `src/coingecko.ts`: keep the cache in the system temp folder when running on Vercel, where the rest of the disk is read-only. A failed cache write must never fail the request.
-- [ ] `package.json`: `npm start` works without a `.env` file (already changed locally, not committed). Pin Node to a version we've tested: the current `>=22.18` would deploy on 26, and we develop on 22.
-- [ ] `.vercelignore` (new): keep `.env`, `mockups/`, `.cache/` and `docs/` out of the upload.
-- [ ] **User:** create a free Vercel account and log in from the terminal. Create a free Helius account for a Solana RPC URL.
-- [ ] **User:** add `COINGECKO_API_KEY` and `SOLANA_RPC_URL` in the Vercel dashboard, for Preview and Production, marked sensitive. Never paste them in chat.
-- [ ] Deploy a preview. Previews are only visible to the account owner by default.
-- **Done when:** on the preview URL
+### Phase 1 — run on Vercel, private
+- [x] `src/server.ts`: move the request handler to `src/app.ts` and export it. `server.ts` keeps only the port and `listen`.
+- [x] `api/index.ts` (new): default-exports that handler.
+- [x] `vercel.json` (new): install and build commands for `web/`, output folder `web/dist`, a 60 s function limit, and rewrites. `/api/*` goes to the function, and paths without a file extension go to `index.html`.
+- [x] `src/coingecko.ts`: keep the cache in the system temp folder when running on Vercel, where the rest of the disk is read-only. A failed cache write must never fail the request.
+- [x] `package.json`: `npm start` works without a `.env` file (already changed locally, not committed). Pin Node to a version we've tested: the current `>=22.18` would deploy on 26, and we develop on 22.
+- [x] `.vercelignore` (new): keep `.env`, `mockups/`, `.cache/` and `docs/` out of the upload.
+- [x] **User:** create a free Vercel account and log in from the terminal. Create a free Helius account for a Solana RPC URL.
+- [x] **User:** add `COINGECKO_API_KEY` and `SOLANA_RPC_URL` in the Vercel dashboard, for Preview and Production, marked sensitive. Never paste them in chat.
+- [x] First deployment. Vercel makes a project's first deployment Production, so the project requires the owner's Vercel login on every deployment until phase 3.
+- **Done when:** on the locked URL
   - all six endpoints answer correctly, including 400 for bad input and a `POST /api/swap-tx` that returns an unsigned transaction
   - refreshing `/w/<address>` loads that wallet, and an unknown `/api/` path returns a JSON 404
   - `npm test`, `npm run typecheck` and the local server still pass
 
-### Phase 2 — speed and quota (about 40 min)
+### Phase 2 — speed and quota
 - [ ] `/api/twins`: let Vercel's CDN keep successful answers for an hour. Its price data is already cached for an hour, so results are no staler than today, and one visitor's lookup then speeds up the next visitor's. Errors are never cached.
 - [ ] Never cache `/api/losers`, `/api/quote`, `/api/swap-tx`, `/api/tx-status` or `/api/fill`: balances, quotes and confirmations must be fresh.
 - [ ] `findTwins`: fetch candidate prices a few at a time instead of one by one. The ranking must not change.
@@ -47,7 +47,7 @@ One project, one URL, so no CORS setup. Local development doesn't change: `npm r
   - the same twins and correlations come back as before the change
   - after production is live: going over the limit returns 429, and `tx-status` still answers
 
-### Phase 3 — go live (about 20 min)
+### Phase 3 — go live
 - [ ] **Ask the user before the first production deploy**: it makes the app public.
 - [ ] Check that neither key appears in the browser bundle, API responses or function logs.
 - [ ] Run the main flow on the live URL at 1440px and 390px: landing, wallet, twins, quote, past swap by signature, CSV, Back button.
@@ -69,3 +69,9 @@ Render's free plan runs the existing server unchanged: a fresh clone installed, 
 ## Log
 - 2026-12-13: drafted. Checked in Vercel's docs the same day: functions in a root `api/` folder without a framework, standard Node request and response objects, read-only disk except `/tmp`, 300 s limit on the free plan, Node 22/24/26, one free rate limit rule with a window of 10 s to 10 min.
 - 2026-12-13: local timings with an empty cache: `losers` 5.3 s, then 0.6 s; `twins` 6.8 s, 22.5 s and 7.8 s for three tokens in a row, then under 0.1 s each. This is why phase 2 exists.
+- 2026-12-13: approved by the user; phase durations removed at their request.
+- 2026-12-13: phase 1 done. Deployed to https://harvest-eight-eta.vercel.app, locked behind the owner's Vercel login (a visitor without it is redirected to Vercel). Vercel compiled the `.ts` imports without changes, and the raw body for `swap-tx` arrives intact, so neither workaround was needed. On the deployed URL:
+  - `losers` 200 (37 positions, 2.0 s, then 0.5 s), `twins` 200 (10.0 s on an empty cache, then 0.4 s), `quote`, `swap-tx` (unsigned transaction), `tx-status` and `fill` 200
+  - bad address and bad JSON 400, unknown `/api/` path 404 as JSON, `/w/<address>` 200 HTML, missing asset 404
+  - the build log shows a harmless type-check message about `@types/node`; `npm run typecheck` passes
+  - locally: `npm test` 21 pass, every endpoint passes on `src/server.ts`
