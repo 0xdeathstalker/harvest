@@ -82,7 +82,7 @@ export function WalletButton({ size = "default" }: { size?: "default" | "lg" }) 
   const address = publicKey.toBase58()
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger render={<Button variant="outline" />}>
+      <DropdownMenuTrigger render={<Button variant="outline"/>} className="pl-1 has-data-[icon=inline-end]:pr-2">
         <Avatar className="size-5">
           <AvatarImage src={wallet?.adapter.icon} alt="" />
           <AvatarFallback>{wallet?.adapter.name[0] ?? "W"}</AvatarFallback>

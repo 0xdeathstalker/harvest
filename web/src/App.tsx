@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { useWallet } from "@solana/wallet-adapter-react"
-import { CircleCheckIcon, CopyIcon, RefreshCwIcon } from "lucide-react"
+import { CheckIcon, CircleCheckIcon, CopyIcon, RefreshCwIcon } from "lucide-react"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -8,6 +8,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
+import { toast } from "@/components/ui/toast"
 import { AppFooter, AppHeader } from "@/components/harvest/app-header"
 import { ConnectHero } from "@/components/harvest/connect-hero"
 import { HarvestLog } from "@/components/harvest/harvest-log"
@@ -18,6 +19,31 @@ import { SummaryStats } from "@/components/harvest/summary-stats"
 import { api, type HarvestRecord, type Loser, type LosersResponse, type Twin } from "@/lib/api"
 
 type Load = { status: "idle" } | { status: "loading"; wallet: string } | { status: "error"; wallet: string; error: string } | { status: "done"; data: LosersResponse }
+
+function CopyAddressButton({ address }: { address: string }) {
+  const [copied, setCopied] = useState(false)
+  useEffect(() => {
+    if (!copied) return
+    const t = setTimeout(() => setCopied(false), 2000)
+    return () => clearTimeout(t)
+  }, [copied])
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(address)
+      setCopied(true)
+    } catch {
+      toast.add({ title: "Could not copy", description: "Select the address and copy it manually.", type: "error" })
+    }
+  }
+  return (
+    <>
+      <Button variant="ghost" size="icon-xs" aria-label="Copy address" onClick={copy}>
+        {copied ? <CheckIcon className="text-gain" /> : <CopyIcon />}
+      </Button>
+      <span role="status" className="sr-only">{copied ? "Address copied" : ""}</span>
+    </>
+  )
+}
 
 function LoadingState() {
   return (
@@ -98,9 +124,7 @@ export default function App() {
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                   Wallet
                   <span className="truncate font-mono text-xs">{wallet}</span>
-                  <Button variant="ghost" size="icon-xs" aria-label="Copy address" onClick={() => wallet && navigator.clipboard.writeText(wallet)}>
-                    <CopyIcon />
-                  </Button>
+                  {wallet && <CopyAddressButton key={wallet} address={wallet} />}
                 </div>
                 <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">Your {new Date().getFullYear()} harvest</h1>
               </div>
