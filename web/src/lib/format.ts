@@ -23,6 +23,13 @@ export function amount(v: number | null | undefined): string {
   return v.toLocaleString("en-US", opts)
 }
 
+const compactFmt = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 })
+
+// Table cells: 56.28B from a million up, otherwise the full amount. Show amount() alongside (e.g. as a title).
+export function compactAmount(v: number | null | undefined): string {
+  return v != null && Number.isFinite(v) && Math.abs(v) >= 1e6 ? compactFmt.format(v) : amount(v)
+}
+
 export function pct(v: number | null | undefined, { signed = false, digits = 2 } = {}): string {
   if (v == null || !Number.isFinite(v)) return "—"
   const s = Math.abs(v).toFixed(digits) + "%"

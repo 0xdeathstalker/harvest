@@ -12,7 +12,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { api, type Loser, type Twin, type TwinsResponse } from "@/lib/api"
-import { amount, correlationLabel, pct, price, usd } from "@/lib/format"
+import { amount, compactAmount, correlationLabel, pct, price, usd } from "@/lib/format"
 import { useIsMobile } from "@/lib/use-is-mobile"
 import { TokenAvatar } from "./token-avatar"
 
@@ -170,8 +170,8 @@ export function LoserTable({ losers, onHarvest }: { losers: Loser[]; onHarvest: 
           <TableHeader>
             <TableRow>
               <TableHead className="pl-5">Token</TableHead>
-              <TableHead className="hidden text-right sm:table-cell">Balance</TableHead>
-              <TableHead className="hidden text-right sm:table-cell">Value</TableHead>
+              <TableHead className="hidden text-right lg:table-cell">Balance</TableHead>
+              <TableHead className="hidden text-right md:table-cell">Value</TableHead>
               <TableHead className="hidden text-right lg:table-cell">Avg buy → now</TableHead>
               <TableHead className="text-right">Loss</TableHead>
               <TableHead className="pr-5"><span className="sr-only">Twins</span></TableHead>
@@ -193,13 +193,15 @@ export function LoserTable({ losers, onHarvest }: { losers: Loser[]; onHarvest: 
                         </div>
                       </div>
                     </TableCell>
-                    <TableCell className="hidden text-right tabular-nums sm:table-cell">{amount(l.balance)}</TableCell>
-                    <TableCell className="hidden text-right tabular-nums sm:table-cell">{usd(l.valueUsd)}</TableCell>
+                    <TableCell className="hidden text-right tabular-nums lg:table-cell" title={amount(l.balance)}>{compactAmount(l.balance)}</TableCell>
+                    <TableCell className="hidden text-right tabular-nums md:table-cell">{usd(l.valueUsd)}</TableCell>
                     <TableCell className="hidden text-right text-muted-foreground tabular-nums lg:table-cell">
-                      {price(l.avgBuyUsd)} → {price(l.priceUsd)} <span className="text-loss">{pct(change)}</span>
+                      <div>{price(l.avgBuyUsd)} → {price(l.priceUsd)}</div>
+                      <div className="text-xs text-loss">{pct(change)}</div>
                     </TableCell>
                     <TableCell className="text-right font-medium text-loss tabular-nums">
-                      <div className="flex items-center justify-end gap-2">
+                      <div className="flex flex-col items-end gap-0.5">
+                        {usd(l.lossUsd)}
                         {l.basisPartial && (
                           <Tooltip>
                             <TooltipTrigger render={<Badge variant="warning" render={<button type="button" />} />}>
@@ -210,12 +212,11 @@ export function LoserTable({ losers, onHarvest }: { losers: Loser[]; onHarvest: 
                             </TooltipContent>
                           </Tooltip>
                         )}
-                        {usd(l.lossUsd)}
                       </div>
                     </TableCell>
                     <TableCell className="pr-5 text-right">
                       <Button variant={isOpen ? "secondary" : "ghost"} size="sm" onClick={() => toggle(l)} aria-expanded={isOpen}>
-                        <span className="hidden sm:inline">{isOpen ? "Hide twins" : "Find twin"}</span>
+                        <span className="sr-only sm:not-sr-only">{isOpen ? "Hide twins" : "Find twin"}</span>
                         {isOpen ? <ChevronUpIcon data-icon="inline-end" /> : <ChevronDownIcon data-icon="inline-end" />}
                       </Button>
                     </TableCell>
