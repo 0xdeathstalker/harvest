@@ -88,7 +88,9 @@ export class ApiError extends Error {
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, init)
-  const body = await res.json().catch(() => ({ error: `Server returned ${res.status}` }))
+  const body = await res.json().catch(() => ({
+    error: res.status === 502 ? "Harvest API server is not reachable" : `Server returned ${res.status}`,
+  }))
   if (!res.ok) throw new ApiError(res.status, body.error ?? `Request failed (${res.status})`)
   return body as T
 }
