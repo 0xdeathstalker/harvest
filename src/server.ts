@@ -135,7 +135,7 @@ const server = createServer(async (req, res) => {
         minuteCandlesBefore(inMint, fill.blockTime), minuteCandlesBefore(outMint, fill.blockTime),
         walletPnl(wallet),
       ]);
-      const avgBuy = pnl.tokens.find((t) => t.mint === inMint)?.avgBuyUsd ?? null;
+      const avgBuy = pnl.find((t) => t.mint === inMint)?.avgBuyUsd ?? null;
       const record = buildRecord(
         signature, wallet, fill,
         { mint: inMint, symbol: inM.symbol, priceUsd: priceAt(inCandles, fill.blockTime) },

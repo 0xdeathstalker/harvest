@@ -62,20 +62,19 @@ export async function walletBalances(wallet: string): Promise<Holding[]> {
   }));
 }
 
-// netBought = tokens bought minus sold through trades; transfers in/out are not counted.
-export type TokenPnl = { mint: string; realizedUsd: number; avgBuyUsd: number | null; netBought: number };
+// bought and sold are token amounts through trades; transfers in/out are not counted.
+export type TokenPnl = { mint: string; bought: number; sold: number; avgBuyUsd: number | null; avgSellUsd: number | null };
 
-export async function walletPnl(wallet: string): Promise<{ realizedUsd: number; tokens: TokenPnl[] }> {
+// CoinGecko's own realised and unrealised totals are deliberately not returned: both mishandle transfers (plans 007, 008).
+export async function walletPnl(wallet: string): Promise<TokenPnl[]> {
   const a = (await cgGet(`/onchain/wallets/${wallet}/pnl?networks=solana`)).data?.attributes ?? {};
-  return {
-    realizedUsd: Number(a.total_realized_pnl_usd ?? 0),
-    tokens: (a.token_stats ?? []).map((t: any) => ({
-      mint: t.address,
-      realizedUsd: Number(t.realized_pnl_usd ?? 0),
-      avgBuyUsd: t.average_buy_price_usd == null ? null : Number(t.average_buy_price_usd),
-      netBought: Number(t.total_buy_token_amount ?? 0) - Number(t.total_sell_token_amount ?? 0),
-    })),
-  };
+  return (a.token_stats ?? []).map((t: any) => ({
+    mint: t.address,
+    bought: Number(t.total_buy_token_amount ?? 0),
+    sold: Number(t.total_sell_token_amount ?? 0),
+    avgBuyUsd: t.average_buy_price_usd == null ? null : Number(t.average_buy_price_usd),
+    avgSellUsd: t.average_sell_price_usd == null ? null : Number(t.average_sell_price_usd),
+  }));
 }
 
 // CoinGecko ids of all coins in the "stablecoins" category.

@@ -23,18 +23,37 @@ export function pickLosers(holdings: Holding[], pnl: TokenPnl[], stables: Set<st
     if (!p || avgBuyUsd == null || !(h.priceUsd < avgBuyUsd)) continue;
     if (h.valueUsd < MIN_VALUE_USD) continue;
     if (h.coinId && stables.has(h.coinId)) continue;
-    const basisPartial = h.balance > p.netBought * 1.01;
+    const basisPartial = h.balance > (p.bought - p.sold) * 1.01;
     losers.push({ ...h, lossUsd: h.balance * (h.priceUsd - avgBuyUsd), avgBuyUsd, basisPartial });
   }
   return losers.sort((a, b) => a.lossUsd - b.lossUsd);
 }
 
+// Pure: realised PnL on tokens that were both bought and sold, stablecoins excluded (plan 008).
+// Where a wallet sold more than it bought, CoinGecko books the extra (transferred-in) tokens as pure profit;
+// here they are left out, and `partial` counts those tokens.
+export function realisedPnl(pnl: TokenPnl[], stableMints: Set<string>): { usd: number; partial: number } {
+  let usd = 0;
+  let partial = 0;
+  for (const t of pnl) {
+    if (stableMints.has(t.mint)) continue;
+    if (t.sold > t.bought * 1.01) partial++;
+    if (t.avgBuyUsd != null && t.avgSellUsd != null) usd += Math.min(t.bought, t.sold) * (t.avgSellUsd - t.avgBuyUsd);
+  }
+  return { usd, partial };
+}
+
 export async function findLosers(wallet: string) {
-  const [holdings, pnl, stables] = await Promise.all([walletBalances(wallet), walletPnl(wallet), stablecoinIds()]);
-  const losers = pickLosers(holdings, pnl.tokens, stables);
+  const [holdings, pnl, stables, mints] = await Promise.all([
+    walletBalances(wallet), walletPnl(wallet), stablecoinIds(), solanaMintById(),
+  ]);
+  const losers = pickLosers(holdings, pnl, stables);
+  const stableMints = new Set([...stables].flatMap((id) => mints.get(id) ?? [])); // PnL rows carry no coin id
+  const realised = realisedPnl(pnl, stableMints);
   return {
     wallet,
-    realizedPnlUsd: pnl.realizedUsd, // gains a harvested loss could offset
+    realizedPnlUsd: realised.usd, // gains a harvested loss could offset
+    realizedPartial: realised.partial,
     harvestableLossUsd: losers.reduce((s, l) => s + l.lossUsd, 0),
     losers,
   };

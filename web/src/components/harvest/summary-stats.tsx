@@ -51,7 +51,9 @@ export function SummaryStats({ data, rate, onRate }: { data: LosersResponse; rat
         <span>Estimate, not tax advice</span>
       </Stat>
       <Stat label="Realised PnL (all-time)" value={usd(data.realizedPnlUsd, { signed: true })} className={data.realizedPnlUsd >= 0 ? "text-gain" : "text-loss"}>
-        Per CoinGecko PnL
+        {data.realizedPartial > 0
+          ? `Excludes stablecoins, and sales of transferred-in tokens (${data.realizedPartial} ${data.realizedPartial === 1 ? "token" : "tokens"})`
+          : "Excludes stablecoins · CoinGecko average prices"}
       </Stat>
       <Stat label={<><CalendarIcon className="size-3.5" />Tax year closes</>} value={`${daysLeftInYear()} days`}>
         31 Dec {new Date().getFullYear()}

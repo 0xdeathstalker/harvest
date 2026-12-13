@@ -16,7 +16,8 @@ export type Loser = {
 
 export type LosersResponse = {
   wallet: string
-  realizedPnlUsd: number
+  realizedPnlUsd: number // bought-and-sold amounts only, stablecoins excluded
+  realizedPartial: number // tokens with sales beyond what was bought; those sales are left out
   harvestableLossUsd: number
   losers: Loser[]
 }

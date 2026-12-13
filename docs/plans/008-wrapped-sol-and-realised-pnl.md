@@ -32,12 +32,12 @@
   - a Pnut swap still builds
 
 ### Phase 2 — realised PnL without made-up profit (about 45m)
-- [ ] `src/coingecko.ts`: `TokenPnl` gains the bought and sold amounts and the average sell price. `walletPnl` stops returning CoinGecko's wallet total.
-- [ ] `src/harvest.ts`: pure `realisedPnl(pnl, stables)` returning the total and the number of tokens where sold exceeds bought by more than 1%. A token missing either average price contributes nothing, because it has no matched buy and sell.
-- [ ] `findLosers`: pass stablecoins by mint (`stablecoinIds` with `solanaMintById`), because PnL rows have no CoinGecko coin id.
-- [ ] API: `realizedPnlUsd` keeps its name with the corrected value; add `realizedPartial` (the count).
-- [ ] `web/src/lib/api.ts` and `summary-stats.tsx`: when the count is above 0, the caption reads "Bought and sold amounts only. N tokens had sales of transferred-in tokens, which are left out." Otherwise "Per CoinGecko average prices".
-- [ ] `test/harvest.test.ts`: cases for sold ≤ bought, sold > bought (excess ignored), stablecoin excluded, never sold.
+- [x] `src/coingecko.ts`: `TokenPnl` gains the bought and sold amounts and the average sell price. `walletPnl` stops returning CoinGecko's wallet total.
+- [x] `src/harvest.ts`: pure `realisedPnl(pnl, stables)` returning the total and the number of tokens where sold exceeds bought by more than 1%. A token missing either average price contributes nothing, because it has no matched buy and sell.
+- [x] `findLosers`: pass stablecoins by mint (`stablecoinIds` with `solanaMintById`), because PnL rows have no CoinGecko coin id.
+- [x] API: `realizedPnlUsd` keeps its name with the corrected value; add `realizedPartial` (the count).
+- [x] `web/src/lib/api.ts` and `summary-stats.tsx`: when the count is above 0, the caption reads "Bought and sold amounts only. N tokens had sales of transferred-in tokens, which are left out." Otherwise "Per CoinGecko average prices".
+- [x] `test/harvest.test.ts`: cases for sold ≤ bought, sold > bought (excess ignored), stablecoin excluded, never sold.
 - **Done when:**
   - `npm test` and `npm run typecheck` pass
   - the test wallet shows about +$874k instead of +$15.0M, and cbBTC's contribution equals CoinGecko's `realized_pnl_usd`
@@ -67,3 +67,4 @@ CoinGecko lists native SOL as its own balance (address `1111…1111`, 32 ones), 
 - 2026-12-13: drafted. Causes confirmed with read-only calls to the CoinGecko balances and PnL endpoints, Solana RPC balances, and four Jupiter builds (25% and 0.25%, wrap on and off). Nothing was signed or sent.
 - 2026-12-13: approved by the user: phases 1, 2 and 4 now; phase 3 held until the real-wallet swap and the deployment are done.
 - 2026-12-13: phase 1 done. `npm test` 18 pass, typecheck clean. `/api/swap-tx` for 25% of the test wallet's WSOL into MEW now builds (was 502). Mainnet simulation, nothing signed: err null, WSOL account down by exactly the quoted 5,845.818314173, native SOL down 0.000005 (the fee). Pnut into MEW still builds and simulates the same way.
+- 2026-12-13: phase 2 done. `npm test` 19 pass, typecheck and build clean. Live test wallet: realised +$864,191.70 (CoinGecko's total was +$15.0M; the plan's +$874k was measured earlier, and the wallet keeps trading), 25 tokens flagged. cbBTC (345,424.72) and SOL (287,107.69) equal CoinGecko's own figures to the cent. `/api/fill` still prices cost basis as before. Caption fits at 1440px and 390px, console clean. Differences from the plan: `netBought` was replaced by `bought` and `sold` instead of kept alongside them, and the caption was shortened to fit the card.

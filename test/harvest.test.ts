@@ -1,12 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { pickLosers, returnCorrelation, MIN_OVERLAP_DAYS } from "../src/harvest.ts";
+import { pickLosers, realisedPnl, returnCorrelation, MIN_OVERLAP_DAYS } from "../src/harvest.ts";
 
 // valueUsd = balance × price
 const h = (mint: string, coinId: string | null, priceUsd: number, balance = 10) => ({
   mint, coinId, symbol: mint, name: mint, balance, balanceRaw: String(balance), priceUsd, valueUsd: balance * priceUsd,
 });
-const p = (mint: string, avgBuyUsd: number | null, netBought = 10) => ({ mint, realizedUsd: 0, avgBuyUsd, netBought });
+const p = (mint: string, avgBuyUsd: number | null, bought = 10, sold = 0, avgSellUsd: number | null = null) => ({ mint, avgBuyUsd, avgSellUsd, bought, sold });
 
 test("pickLosers: keeps only real losses; drops gains, stablecoins, dust, missing PnL; biggest loss first", () => {
   const holdings = [h("A", "a", 10), h("B", "b", 5), h("USDT", "tether", 0.99), h("D", "d", 0.01), h("G", "g", 2), h("N", null, 3)];
@@ -43,6 +43,16 @@ test("returnCorrelation: refuses to answer on too little overlap or across gaps"
 test("pickLosers: flags a balance larger than what was bought through trades", () => {
   const holdings = [h("A", "a", 5), h("B", "b", 5), h("C", "c", 5)];
   // A: held 10, bought 10. B: held 10, bought 4 (rest transferred in). C: sold more than bought.
-  const losers = pickLosers(holdings, [p("A", 20, 10), p("B", 20, 4), p("C", 20, -3)], new Set());
+  const losers = pickLosers(holdings, [p("A", 20, 10), p("B", 20, 4), p("C", 20, 5, 8)], new Set());
   assert.deepEqual(losers.map((l) => [l.mint, l.basisPartial]), [["A", false], ["B", true], ["C", true]]);
+});
+
+test("realisedPnl: matched buys and sells only; unbought sales, stablecoins and unsold tokens add nothing", () => {
+  assert.deepEqual(realisedPnl([p("A", 2, 100, 40, 3)], new Set()), { usd: 40, partial: 0 });
+  // sold 100 but bought 10: profit on 10, not on the 90 that were transferred in
+  assert.deepEqual(realisedPnl([p("B", 2, 10, 100, 3)], new Set()), { usd: 10, partial: 1 });
+  // received only by transfer, then sold: no cost known, so no profit claimed
+  assert.deepEqual(realisedPnl([p("C", null, 0, 50, 3)], new Set()), { usd: 0, partial: 1 });
+  assert.deepEqual(realisedPnl([p("USDT", 1, 10, 1000, 2), p("D", 2, 10)], new Set(["USDT"])), { usd: 0, partial: 0 });
+  assert.equal(realisedPnl([p("E", 5, 10, 10, 3)], new Set()).usd, -20);
 });
