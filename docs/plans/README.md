@@ -21,6 +21,7 @@ Every large change gets a plan here before code is written. That covers new feat
 | 004 | [Polish and submission](004-polish-and-submission.md) | draft | 15 Dec |
 | 005 | [Design](005-design.md) | in-progress | 14 Dec |
 | 006 | [Testing and verification](006-testing-and-verification.md) | draft | ongoing; gate on 15 Dec |
+| 007 | [Loss from the held balance](007-loss-from-held-balance.md) | approved | 14 Dec |
 
 **Suggested order:**
 1. 006 phases 1–2 (scripts, about 1h)
