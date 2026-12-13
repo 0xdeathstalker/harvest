@@ -27,6 +27,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { api, fetchRecord, waitForConfirmation, type HarvestRecord, type Loser, type Quote, type Twin } from "@/lib/api"
 import { amount, pct, price, shortAddress, solscanTx, usd } from "@/lib/format"
 import { useIsMobile } from "@/lib/use-is-mobile"
+import { holdPage } from "@/lib/route"
 import { TokenAvatar } from "./token-avatar"
 import { WalletPickerDialog } from "./wallet-button"
 
@@ -136,6 +137,7 @@ export function HarvestSheet({
   twin,
   analysedWallet,
   onClose,
+  onConfirmed,
   onRecord,
   onAnalyseConnected,
 }: {
@@ -143,6 +145,7 @@ export function HarvestSheet({
   twin: Twin
   analysedWallet: string
   onClose: () => void
+  onConfirmed: () => void
   onRecord: (r: HarvestRecord) => void
   onAnalyseConnected: (wallet: string) => void
 }) {
@@ -173,6 +176,7 @@ export function HarvestSheet({
   // Realised loss estimate uses the same method as the CSV record: amount × (CoinGecko price − average buy).
   const lossEstimate = q && loser.avgBuyUsd != null ? q.in.valueUsd - q.in.amount * loser.avgBuyUsd : null
   const busy = ["building", "approve", "confirming"].includes(sign.step)
+  useEffect(() => (busy ? holdPage() : undefined), [busy])
   const finished = sign.step === "done" || sign.step === "timeout" || sign.step === "failed"
   const sameWallet = connected === analysedWallet
   const canSign = !!q && sameWallet && (q.check.verdict !== "block" || override) && !busy && !finished
@@ -213,6 +217,7 @@ export function HarvestSheet({
       if (status.failed) return setSign({ step: "failed", signature })
       if (status.status === "pending") return setSign({ step: "timeout", signature })
       setSign({ step: "done", signature, record: null })
+      onConfirmed()
       toast.add({ title: "Harvested", description: `${loser.symbol} into ${q.out.symbol}. Building your record…`, type: "success" })
       try {
         const record = await fetchRecord(signature, connected, { inMint: loser.mint, outMint: twin.mint })

@@ -41,11 +41,11 @@
   - refreshing `/w/<address>` reloads the same wallet, on both the dev server and the built app
 
 ### Phase 2 — the harvest drawer (about 1h)
-- [ ] Opening the drawer adds a history entry holding the token sold and the chosen twin. Back, Escape and the close button all remove it.
-- [ ] Forward or a refresh reopens the drawer with a fresh quote, using the token's freshly loaded balance. If the token is no longer a loss, show the wallet page.
-- [ ] `harvest-sheet.tsx` reports when a swap is in progress. Until it finishes, Back is undone and closing the tab asks for confirmation. Today only records that haven't been downloaded trigger that warning, so a tab can be closed mid-swap without one.
-- [ ] "Analyse connected wallet" inside the drawer replaces the drawer's entry, so Back doesn't reopen it for the wrong wallet.
-- [ ] `harvest-log.tsx`: show and export only the current wallet's records, and track downloads per record. Today one list is shared by every wallet viewed in the tab, and downloading it clears the warning for all of them.
+- [x] Opening the drawer adds a history entry holding the token sold and the chosen twin. Back, Escape and the close button all remove it.
+- [x] Forward or a refresh reopens the drawer with a fresh quote, using the token's freshly loaded balance. If the token is no longer a loss, show the wallet page.
+- [x] `harvest-sheet.tsx` reports when a swap is in progress. Until it finishes, Back is undone and closing the tab asks for confirmation. Today only records that haven't been downloaded trigger that warning, so a tab can be closed mid-swap without one.
+- [x] "Analyse connected wallet" inside the drawer replaces the drawer's entry, so Back doesn't reopen it for the wrong wallet.
+- [x] `harvest-log.tsx`: show and export only the current wallet's records, and track downloads per record. Today one list is shared by every wallet viewed in the tab, and downloading it clears the warning for all of them.
 - **Done when:**
   - in the browser at 1440px and 390px: Back closes the drawer and stays on the wallet page
   - with the fake test wallet from plan 005: Back during "Confirming" leaves the drawer open, and the swap is only sent once
@@ -72,3 +72,9 @@
   - refresh keeps the wallet; switching wallets before the first has loaded shows the right one; bad address and load error with Retry behave as planned
   - with a fake wallet, on both the built app and the Vite dev server: connecting opens its page, Back isn't bounced forward, and a remembered wallet opens on load without adding a history entry
   - "Analyse" always loads fresh figures; only Back and Forward reuse loaded ones. After a harvest the balances refresh in the background instead of the page going back to a loading state.
+- 2026-12-13: phase 2 done. `npm test` 21 pass, typecheck and build clean. Headless Chrome on the built app:
+  - at 1440px and 390px: Back, Escape and X close the drawer and stay on the wallet page with the twins still open; Forward and refresh reopen it with a fresh quote; a double click on X goes back only once; a token that's no longer a loss shows the wallet page
+  - fake wallet, stubbed confirmation, nothing sent: Back during "Confirming" (once, twice) leaves the drawer open; leaving the site asks first; one signature request in total; Back works again once finished, and balances refresh after the drawer closes
+  - records stay with their wallet, each CSV holds one wallet, and the unsaved-records warning stays until every wallet's log is downloaded
+  - Added beyond the plan: reloading mid-swap in spite of the warning opens the wallet page, not the drawer, so a live Sign button can't invite a second swap.
+  - Known limit: a long-press Back that jumps several pages during a swap is undone too, but closing the drawer afterwards returns to the page jumped to, not the wallet page.

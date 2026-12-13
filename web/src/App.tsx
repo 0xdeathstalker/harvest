@@ -16,9 +16,16 @@ import { HarvestSheet } from "@/components/harvest/harvest-sheet"
 import { LoserTable } from "@/components/harvest/loser-table"
 import { Steps } from "@/components/harvest/steps"
 import { SummaryStats } from "@/components/harvest/summary-stats"
-import { api, type HarvestRecord, type Loser, type LosersResponse, type Twin } from "@/lib/api"
+import { api, type HarvestRecord, type LosersResponse, type Twin } from "@/lib/api"
 import { shortAddress } from "@/lib/format"
-import { navigate, parseRoute, usePathname, walletPath } from "@/lib/route"
+import { navigate, parseRoute, useHistoryState, usePathname, walletPath } from "@/lib/route"
+
+// The harvest drawer is a history entry of its own, holding which token is sold and into which twin.
+type Trade = { sell: string; twin: Twin }
+const isTrade = (s: unknown): s is Trade => {
+  const t = s as Partial<Trade> | null
+  return typeof t?.sell === "string" && typeof t.twin?.mint === "string" && typeof t.twin.correlation === "number"
+}
 
 type Result = { status: "error"; error: string } | { status: "done"; data: LosersResponse }
 
@@ -84,10 +91,12 @@ export default function App() {
   const inFlight = useRef(new Set<string>())
   const result = wallet ? results[wallet] : undefined
   const [rate, setRate] = useState(30)
-  const [trade, setTrade] = useState<{ wallet: string; loser: Loser; twin: Twin } | null>(null)
-  const harvested = useRef(false) // a harvest changed this wallet's balances
+  const historyState = useHistoryState()
+  const trade = isTrade(historyState) ? historyState : null
+  const [harvested, setHarvested] = useState<string | null>(null) // wallet whose balances a harvest just changed
   const [records, setRecords] = useState<HarvestRecord[]>([])
-  const [exported, setExported] = useState(true)
+  const [downloaded, setDownloaded] = useState<HarvestRecord[]>([])
+  const exported = records.every((r) => downloaded.includes(r))
 
   const fetchWallet = (w: string, { refresh = false } = {}) => {
     if (inFlight.current.has(w)) return
@@ -110,7 +119,6 @@ export default function App() {
   // An explicit "Analyse" always loads fresh figures; only Back and Forward reuse loaded ones.
   const analyse = (w: string, opts?: { replace?: boolean }) => {
     forget(w)
-    setTrade(null)
     navigate(walletPath(w), opts)
   }
 
@@ -143,17 +151,36 @@ export default function App() {
   }, [exported])
 
   const addRecord = (r: HarvestRecord) => {
-    setRecords((rs) => (rs.some((x) => x.signature === r.signature) ? rs : [...rs, r]))
-    setExported(false)
+    setRecords((rs) => (rs.some((x) => x.signature === r.signature && x.wallet === r.wallet) ? rs : [...rs, r]))
   }
 
-  const openTrade = trade?.wallet === wallet ? trade : null
-  const closeTrade = () => {
-    setTrade(null)
-    if (harvested.current && wallet) fetchWallet(wallet, { refresh: true })
-    harvested.current = false
+  const walletRecords = records.filter((r) => r.wallet === wallet)
+
+  // Looked up in the loaded wallet, so a refresh or Forward reopens the drawer with the current balance.
+  const loser = result?.status === "done" ? result.data.losers.find((l) => l.mint === trade?.sell) : undefined
+  const drawerOpen = !!(trade && loser)
+  useEffect(() => {
+    if (trade && result?.status === "done" && !loser) navigate(path, { replace: true }) // no longer a loss
+  }, [trade, result, loser, path])
+
+  const closing = useRef(false) // history.back() is asynchronous: a second close must not go back twice
+  const closeDrawer = () => {
+    if (closing.current) return
+    closing.current = true
+    window.history.back()
   }
-  const step = result?.status === "done" ? (openTrade || records.length ? 2 : 1) : 0
+  useEffect(() => {
+    if (!drawerOpen) closing.current = false
+  }, [drawerOpen])
+
+  // Balances refresh once the drawer is closed, so the result stays readable until then.
+  useEffect(() => {
+    if (!harvested || drawerOpen) return
+    fetchWallet(harvested, { refresh: true })
+    setHarvested(null)
+  }, [harvested, drawerOpen])
+
+  const step = result?.status === "done" ? (drawerOpen || walletRecords.length ? 2 : 1) : 0
 
   return (
     <div className="flex min-h-svh flex-col">
@@ -212,9 +239,15 @@ export default function App() {
                     </EmptyContent>
                   </Empty>
                 ) : (
-                  <LoserTable key={route.address} losers={result.data.losers} onHarvest={(loser, twin) => setTrade({ wallet: route.address, loser, twin })} />
+                  <LoserTable key={route.address} losers={result.data.losers} onHarvest={(l, twin) => navigate(path, { state: { sell: l.mint, twin } satisfies Trade })} />
                 )}
-                <HarvestLog wallet={route.address} records={records} onRecord={addRecord} onDownloaded={() => setExported(true)} />
+                <HarvestLog
+                  key={"log-" + route.address}
+                  wallet={route.address}
+                  records={walletRecords}
+                  onRecord={addRecord}
+                  onDownloaded={() => setDownloaded((d) => [...d, ...walletRecords])}
+                />
               </>
             )}
           </div>
@@ -222,17 +255,16 @@ export default function App() {
       </main>
       <AppFooter />
 
-      {openTrade && wallet && (
+      {trade && loser && wallet && (
         <HarvestSheet
-          loser={openTrade.loser}
-          twin={openTrade.twin}
+          key={trade.sell + trade.twin.mint}
+          loser={loser}
+          twin={trade.twin}
           analysedWallet={wallet}
-          onClose={closeTrade}
-          onRecord={(r) => {
-            harvested.current = true
-            addRecord(r)
-          }}
-          onAnalyseConnected={analyse}
+          onClose={closeDrawer}
+          onConfirmed={() => setHarvested(wallet)}
+          onRecord={addRecord}
+          onAnalyseConnected={(w) => analyse(w, { replace: true })}
         />
       )}
     </div>

@@ -33,11 +33,42 @@ function subscribe(onChange: () => void) {
   }
 }
 
-export const usePathname = () => useSyncExternalStore(subscribe, () => window.location.pathname)
+// While set, the app stays on this history entry (a swap is being signed or confirmed).
+let held: { path: string; state: unknown } | null = null
 
-export function navigate(path: string, { replace = false } = {}) {
+// Registered before React subscribes, so a Back during a swap is undone before the drawer can unmount.
+if (typeof window !== "undefined")
+  window.addEventListener("popstate", (e) => {
+    if (!held) return
+    e.stopImmediatePropagation()
+    window.history.pushState(null, "", held.path)
+  })
+
+// Keeps the current page on screen until the returned function is called: Back is undone and closing the tab asks first.
+// The entry's state is taken out meanwhile, so reloading anyway can't reopen the drawer with a live Sign button.
+export function holdPage(): () => void {
+  const mine = { path: window.location.pathname, state: window.history.state as unknown }
+  const warn = (e: BeforeUnloadEvent) => e.preventDefault()
+  held = mine
+  window.history.replaceState(null, "", mine.path)
+  window.addEventListener("beforeunload", warn)
+  return () => {
+    held = null
+    window.history.replaceState(mine.state, "", mine.path)
+    window.removeEventListener("beforeunload", warn)
+  }
+}
+
+export const usePathname = () => useSyncExternalStore(subscribe, () => held?.path ?? window.location.pathname)
+
+// State stored with the current history entry. It survives Back, Forward and refresh.
+export const useHistoryState = (): unknown => useSyncExternalStore(subscribe, () => (held ? held.state : window.history.state))
+
+// Passing state adds an entry even on the same path: that's how the harvest drawer gets its own Back step.
+export function navigate(path: string, { replace = false, state = null }: { replace?: boolean; state?: unknown } = {}) {
+  if (held) return
   const samePage = path === window.location.pathname
-  window.history[replace || samePage ? "replaceState" : "pushState"](null, "", path)
+  window.history[replace || (samePage && !state) ? "replaceState" : "pushState"](state, "", path)
   window.dispatchEvent(new Event(NAVIGATE))
   if (!samePage) window.scrollTo(0, 0)
 }
