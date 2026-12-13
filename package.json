@@ -7,9 +7,11 @@
   },
   "scripts": {
     "dev": "node --env-file=.env --watch src/server.ts",
+    "dev:web": "npm --prefix web run dev",
+    "build": "npm --prefix web run build",
     "start": "node --env-file=.env src/server.ts",
     "test": "node --test test/harvest.test.ts test/swap.test.ts test/record.test.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit && npm --prefix web exec -- tsc -b"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

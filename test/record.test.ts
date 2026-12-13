@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fillFromTx, priceAt, buildRecord, detectSwapMints, WSOL } from "../src/record.ts";
-import { csvField, toCsv } from "../public/csv.js";
+import { csvField, toCsv } from "../web/src/lib/csv.ts";
 
 const W = "Wa11et1111111111111111111111111111111111111";
 const PNUT = "2qEHjDLDLbuBgRYvsxhc5D6uDWAivNFZGan56P1tpump";

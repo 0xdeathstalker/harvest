@@ -36,7 +36,13 @@ Submission closes **15 Dec 2026, 23:59 UTC**. A working end-to-end demo beats co
 ## Engineering rules
 
 - Keep it simple: fewest files, no speculative abstractions, no new dependency for what a few lines can do.
-- **TypeScript on Node 22.18+.** Only add a frontend bundler or library if wallet signing needs it.
+- **Server:** TypeScript on Node 22.18+, zero runtime dependencies.
+- **Web app (`web/`):** React + Vite + Tailwind with shadcn/ui (preset `b27GcrRo`, Base UI). Rules:
+  - every UI element comes from shadcn; follow `.claude/skills/shadcn/SKILL.md`, using semantic tokens and adding variants for status colours (`success`/`warning`/`block`; `text-loss`/`text-gain`/`text-warn` for amounts)
+  - dark mode is the default
+  - Vite only, never Next.js
+  - `@solana/web3.js` is pinned to 1.99.0 (the wallet adapter needs ^1.99; 3.x has a different API)
+  - `mockups/` (gitignored, local only) is the visual reference
 - **CoinGecko**
   - Use the Pro base URL `https://pro-api.coingecko.com/api/v3` with the header `x-cg-pro-api-key`, and Solana network ID `solana`.
   - Rank pools by 24h unique traders, never by `reserve_in_usd`.
@@ -96,7 +102,9 @@ When unsure, treat the change as large.
 
 Node 22.18+ runs `.ts` directly (type stripping). Use only erasable TS syntax (no enums or namespaces), and write imports with `.ts` extensions.
 
-- `npm run dev`: server at http://localhost:3000, auto-restarts on change, reads `.env`
+- `npm run dev`: API server at http://localhost:3000, auto-restarts on change, reads `.env`
+- `npm run dev:web`: web app at http://localhost:5173 with hot reload, proxies `/api` to :3000
+- `npm run build`, then `npm start`: the Node server serves `web/dist` and the API on one port
 - `npm test`: `node:test` checks for loser filtering, correlation, quote guardrails, BigInt amounts, fills, execution price, records and CSV
 - `npm run typecheck`: `tsc --noEmit`
 
@@ -115,12 +123,19 @@ Node 22.18+ runs `.ts` directly (type stripping). Use only erasable TS syntax (n
   - `buildSwapTx` (Jupiter lite API; never signs)
 - `src/solana.ts`: minimal RPC, `txStatus`, `getTransaction`
 - `src/record.ts` (all pure): `balanceDeltas`, `detectSwapMints`, `fillFromTx`, `priceAt`, `buildRecord`
-- `public/csv.js`: CSV serializer with formula-injection guard (browser and tests)
-- `src/server.ts`: serves `public/index.html` and these endpoints:
+- `src/server.ts`: serves the built app from `web/dist` (path traversal blocked) and these endpoints:
   - `GET /api/losers?wallet=`
   - `GET /api/twins?mint=&coinId=`
   - `GET /api/quote?inputMint=&outputMint=&balanceRaw=&percent=`
   - `POST /api/swap-tx`
   - `GET /api/tx-status?signature=`
   - `GET /api/fill?signature=&wallet=[&inMint=&outMint=]`: harvest record from the confirmed tx
-- `public/index.html`: UI (plain HTML and JS, Phantom connect, tax-rate input)
+- `web/src/lib/`:
+  - `api.ts`: typed API client plus confirmation and record polling
+  - `format.ts`: money, price and amount formatting
+  - `csv.ts`: CSV serializer, also tested from `test/record.test.ts`
+- `web/src/components/harvest/`: screens
+  - `connect-hero`, `summary-stats`, `loser-table` (with twins)
+  - `harvest-sheet` (quote, guardrails, signing)
+  - `harvest-log`, `wallet-button`, `app-header`, `steps`
+- `web/src/components/ui/`: shadcn components. Edit their variants, not their call sites, for styling.

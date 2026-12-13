@@ -61,49 +61,49 @@ The preset `b27GcrRo` decides the base theme (colours, fonts, radius). The rules
 - **Done when:** the user approves the mockups or asks for changes. No React code is written before that.
 
 ### Phase 1 — Scaffold and port without design changes (about 2h)
-- [ ] Install the shadcn/ui agent skill: `npx skills add shadcn/ui` (user-requested; skip if already installed).
-- [ ] Scaffold `web/`: `npx shadcn@latest init --preset b27GcrRo --template vite` (gives Vite + React + TypeScript + Tailwind v4 + the preset).
+- [x] Install the shadcn/ui agent skill: `npx skills add shadcn/ui` (user-requested; skip if already installed).
+- [x] Scaffold `web/`: `npx shadcn@latest init --preset b27GcrRo --template vite` (gives Vite + React + TypeScript + Tailwind v4 + the preset).
   - **Vite only (user, 13 Dec).** The pasted command said `--template next`; the user confirmed Vite. Never use Next.js.
-- [ ] Proxy `/api` to the Node server. Add the scripts: `dev:web`, `build`, and `start` serving `web/dist`.
-- [ ] Add the shadcn components needed: button, card, input, label, table, badge, dialog, sheet, drawer, toggle-group, skeleton, alert, tooltip, separator, progress, sonner (toasts), collapsible, checkbox.
-- [ ] Set up the wallet adapter provider and connect button.
-- [ ] Port the logic from `public/index.html` into components:
+- [x] Proxy `/api` to the Node server. Add the scripts: `dev:web`, `build`, and `start` serving `web/dist`.
+- [x] Add the shadcn components needed: button, card, input, label, table, badge, dialog, sheet, drawer, toggle-group, skeleton, alert, tooltip, separator, progress, sonner (toasts), collapsible, checkbox.
+- [x] Set up the wallet adapter provider and connect button.
+- [x] Port the logic from `public/index.html` into components:
   - `WalletBar`
   - `Summary`
   - `LoserList` (with twins)
   - `HarvestPanel` (quote, guardrails, sign, status)
   - `HarvestLog` (records, CSV, import)
-- [ ] Move `public/csv.js` to `web/src/csv.ts`. Its tests import from the new path.
-- [ ] Delete `public/index.html` once the port works.
+- [x] Move `public/csv.js` to `web/src/csv.ts`. Its tests import from the new path.
+- [x] Delete `public/index.html` once the port works.
 - **Done when:**
   - every flow from the old page works in the new one against the test wallet: losers, twins, quote, swap-tx built, import by signature, CSV download
   - `npm test` and the typecheck are green
   - `vite build` succeeds
 
 ### Phase 2 — Design system on the preset (about 45m)
-- [ ] Review the preset's tokens. Add only what's missing: `loss`, `gain` and `warn` colours and tabular figures, as extra CSS variables beside the preset's.
-- [ ] Small composites built only from shadcn parts: `Stat` (Card + label + figure), `VerdictBadge` (Badge variants for ok, warn, block), `CorrelationBar` (Progress + text).
+- [x] Review the preset's tokens. Add only what's missing: `loss`, `gain` and `warn` colours and tabular figures, as extra CSS variables beside the preset's.
+- [x] Small composites built only from shadcn parts: `Stat` (Card + label + figure), `VerdictBadge` (Badge variants for ok, warn, block), `CorrelationBar` (Progress + text).
 - **Done when:** the components render together on a scratch page and the user approves the look.
 
 ### Phase 3 — Screens (about 3h)
-- [ ] **Header:** wordmark, network label "Solana mainnet", wallet button.
-- [ ] **Hero summary:**
+- [x] **Header:** wordmark, network label "Solana mainnet", wallet button.
+- [x] **Hero summary:**
   - harvestable loss (large)
   - estimated tax saved with an inline rate input
   - positions found
   - realised PnL
-- [ ] **Loser list:** sorted by loss, top 5 plus "show all". Each row expands to show its twins, with:
+- [x] **Loser list:** sorted by loss, top 5 plus "show all". Each row expands to show its twins, with:
   - a correlation bar and plain words ("moves very closely")
   - days of data
   - trader count
-- [ ] **Harvest drawer** (right side on desktop, bottom sheet on mobile):
+- [x] **Harvest drawer** (right side on desktop, bottom sheet on mobile):
   - size control
   - quote breakdown
   - guardrail badges and reasons
   - safety chips
   - a primary sign button with a state label
-- [ ] **Success:** a "Harvested" card with the Solscan link and the new record. The log updates.
-- [ ] **Harvest log:** table, total, CSV download, import by signature.
+- [x] **Success:** a "Harvested" card with the Solscan link and the new record. The log updates.
+- [x] **Harvest log:** table, total, CSV download, import by signature.
 - **Done when:** the full flow looks finished at 1440px and 390px widths.
 
 ### Phase 4 — States and accessibility (about 1.5h)
@@ -134,3 +134,16 @@ The preset `b27GcrRo` decides the base theme (colours, fonts, radius). The rules
 - 2026-12-13: shadcn/ui for every element with preset b27GcrRo (user). Checked: shadcn CLI 4.24.1 supports `--template vite` and `--preset`.
 - 2026-12-13: phase 0 mockups built in `mockups/` (9 screens + index, light/dark, mobile). Template fixed to Vite only. Logged the unrealised-loss mismatch.
 - 2026-12-13: mockups approved, dark mode default. `mockups/` removed from git tracking and ignored (user).
+- 2026-12-13: phases 1–3 implemented in `web/`.
+  - Changes from the plan:
+    - Scaffolded in a temp folder and moved in, because the CLI refuses to init beside the root package.json.
+    - `@solana/web3.js` pinned to **1.99.0** (wallet-adapter-react 0.15.40 needs ^1.99.0).
+    - No `-wallets` package: Wallet Standard detection covers Phantom, Solflare and Backpack.
+    - Toasts use the Base UI `toast` component, per the shadcn skill.
+    - Status colours added as Badge/Alert variants.
+    - The quote's realised PnL estimate now uses the record's method: amount × (price − avg buy).
+  - Verified by driving the built app in headless Chrome over CDP against live APIs, on the test wallet:
+    - landing, analyse, overview, Pnut twins, quote at 25% (ok) and 100% (warn: impact 3.66%), add a past swap by signature (record row and total)
+    - at 1440px and 390px, console clean
+  - `npm test` 15 pass, typecheck (server + web) clean, `vite build` ok (932 kB JS, mostly web3.js).
+  - Not yet verified: signing with a real wallet (plan 006 phase 4).

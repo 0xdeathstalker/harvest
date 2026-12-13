@@ -8,13 +8,22 @@ Built for the [Long Tail hackathon](https://superteam.fun/earn/hackathon/long-ta
 
 ## Setup
 
-Requires Node 22.18+ (runs TypeScript natively, with zero runtime dependencies).
+Requires Node 22.18+. The server runs TypeScript natively with zero runtime dependencies. The web app is React + Vite + Tailwind with shadcn/ui, in `web/`.
 
 ```bash
-npm install          # dev tools only (typescript)
-cp .env.example .env # add your CoinGecko API key (Analyst plan or above, for wallet endpoints)
-npm run dev          # http://localhost:3000
-npm test
+npm install                 # server dev tools (typescript)
+npm --prefix web install    # web app
+cp .env.example .env        # add your CoinGecko API key (Analyst plan or above, for wallet endpoints)
+
+npm run build               # build the web app into web/dist
+npm start                   # http://localhost:3000 serves the app and the API
+
+# development, two terminals:
+npm run dev                 # API on :3000, restarts on change
+npm run dev:web             # web app on http://localhost:5173 with hot reload, /api proxied to :3000
+
+npm test                    # node:test checks for the money and maths code
+npm run typecheck           # server and web
 ```
 
 ## How Coingecko API is used
@@ -32,8 +41,8 @@ npm test
 
 ## How Solana is used
 
-- Reads a Solana wallet's holdings and PnL, either from a connected Phantom wallet or a pasted address.
-- Swaps loser to twin in one Jupiter transaction, signed only in the user's Phantom wallet. The server builds the unsigned transaction and never holds keys.
+- Reads a Solana wallet's holdings and PnL, either from a connected wallet (Phantom, Solflare, Backpack and other Wallet Standard wallets) or a pasted address.
+- Swaps loser to twin in one Jupiter transaction, signed only in the user's own wallet. The server builds the unsigned transaction and never holds keys.
 - Guardrails run before signing:
   - price impact
   - value received vs CoinGecko market value

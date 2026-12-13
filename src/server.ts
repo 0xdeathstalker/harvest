@@ -1,6 +1,7 @@
 import { createServer } from "node:http";
-import { readFile } from "node:fs/promises";
-import type { IncomingMessage } from "node:http";
+import { readFile, stat } from "node:fs/promises";
+import { extname, join, resolve, sep } from "node:path";
+import type { IncomingMessage, ServerResponse } from "node:http";
 import { findLosers, findTwins } from "./harvest.ts";
 import { quoteHarvest, buildSwapTx, amountFromPercent, PERCENTS, tokenMarket } from "./swap.ts";
 import { txStatus, getTransaction } from "./solana.ts";
@@ -11,6 +12,40 @@ const BASE58_ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const COIN_ID = /^[a-z0-9-]{1,100}$/;
 const SIGNATURE = /^[1-9A-HJ-NP-Za-km-z]{64,90}$/;
 const MAX_BODY = 64 * 1024;
+
+// Built web app (npm run build). Unknown paths fall back to index.html; the app has one page.
+const DIST = resolve("web/dist");
+const TYPES: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".woff2": "font/woff2",
+  ".ico": "image/x-icon",
+};
+
+async function serveStatic(pathname: string, res: ServerResponse) {
+  const file = resolve(DIST, "." + decodeURIComponent(pathname));
+  const safe = file === DIST || file.startsWith(DIST + sep); // block ../ path traversal
+  const isFile = safe && (await stat(file).catch(() => null))?.isFile();
+  if (!isFile && extname(file)) {
+    res.writeHead(404, { "content-type": "text/plain" });
+    return res.end("Not found");
+  }
+  const target = isFile ? file : join(DIST, "index.html");
+  const body = await readFile(target).catch(() => null);
+  if (!body) {
+    res.writeHead(503, { "content-type": "text/plain" });
+    return res.end("Web app not built. Run: npm run build");
+  }
+  const immutable = target.includes(join(DIST, "assets")); // Vite hashes these file names
+  res.writeHead(200, {
+    "content-type": TYPES[extname(target)] ?? "application/octet-stream",
+    "cache-control": immutable ? "public, max-age=31536000, immutable" : "no-cache",
+  });
+  res.end(body);
+}
 
 async function readBody(req: IncomingMessage): Promise<string> {
   let body = "";
@@ -110,16 +145,8 @@ const server = createServer(async (req, res) => {
       return send(200, { record, attribution: "Data by Coingecko API" });
     }
 
-    if (url.pathname === "/csv.js") {
-      res.writeHead(200, { "content-type": "text/javascript; charset=utf-8" });
-      return res.end(await readFile("public/csv.js"));
-    }
-
-    if (url.pathname === "/") {
-      res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
-      return res.end(await readFile("public/index.html"));
-    }
-    send(404, { error: "Not found" });
+    if (url.pathname.startsWith("/api/")) return send(404, { error: "Not found" });
+    return serveStatic(url.pathname, res);
   } catch (e) {
     console.error(e);
     send(502, { error: (e as Error).message });
