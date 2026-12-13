@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>06 · Signing and confirmation</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="app"><div class="container">
+  <div class="brand"><span class="logo"><svg class="i "><use href="#i-sprout"/></svg></span>Harvest</div>
+  <span class="badge badge-secondary hide-sm"><span class="dot gain"></span>Solana mainnet</span>
+  <span class="sp"></span>
+  <button class="btn btn-ghost btn-sm" aria-label="Toggle theme"><svg class="i "><use href="#i-moon"/></svg></button>
+  <button class="btn btn-outline btn-sm"><span class="avatar sm">P</span><span class="mono">5g1m…fn8E</span><svg class="i "><use href="#i-chevron-down"/></svg></button>
+</div></header><main><div class="container stack">
+  <div class="between"><div><h1>Signing and confirmation</h1><p class="muted">The three states inside the harvest drawer after "Sign in Phantom".</p></div><div class="steps"><span class="st done"><span class="n"><svg class="i "><use href="#i-check"/></svg></span><span class="lbl">Wallet</span></span><span class="line"></span><span class="st done"><span class="n"><svg class="i "><use href="#i-check"/></svg></span><span class="lbl">Losses and twins</span></span><span class="line"></span><span class="st cur"><span class="n">3</span><span class="lbl">Harvest</span></span></div></div>
+  <div class="grid3">
+    <div class="card"><div class="card-h"><span class="badge badge-secondary">Step 1</span></div>
+  <div class="card-c stack" style="gap:14px;align-items:center;text-align:center;padding-top:28px"><span class="muted" style="width:40px;height:40px;display:grid;place-items:center"><svg class="i spin" style="width:28px;height:28px"><use href="#i-loader"/></svg></span><h2>Approve in your wallet</h2><p class="sm muted">Phantom shows the exact transaction and its simulated result. Nothing is sent until you approve.</p><button class="btn btn-outline btn-sm">Cancel</button></div></div>
+    <div class="card"><div class="card-h"><span class="badge badge-secondary">Step 2</span></div>
+  <div class="card-c stack" style="gap:14px;align-items:center;text-align:center;padding-top:28px"><span class="muted" style="width:40px;height:40px;display:grid;place-items:center"><svg class="i spin" style="width:28px;height:28px"><use href="#i-loader"/></svg></span><h2>Confirming on Solana</h2><p class="sm muted">Usually a few seconds.</p><div class="stack" style="gap:8px;width:100%;text-align:left">
+      <div class="between sm"><span class="row"><svg class="i gain"><use href="#i-check"/></svg>Sent</span><span class="muted xs">0s</span></div>
+      <div class="between sm"><span class="row"><svg class="i gain"><use href="#i-check"/></svg>Processed</span><span class="muted xs">1s</span></div>
+      <div class="between sm muted"><span class="row"><svg class="i spin"><use href="#i-loader"/></svg>Confirmed</span><span class="xs">…</span></div>
+      <a class="sm row" href="#">View on Solscan <svg class="i "><use href="#i-external"/></svg></a></div></div></div>
+    <div class="card"><div class="card-h"><span class="badge badge-secondary">Done</span></div>
+  <div class="card-c stack" style="gap:14px;align-items:center;text-align:center;padding-top:28px"><span class="gain" style="display:grid;place-items:center"><svg class="i" style="width:40px;height:40px"><use href="#i-circle-check"/></svg></span><h2>Harvested</h2><p class="sm muted">Sold 95,318.65 Pnut for 85,071.09 MOODENG. Your record uses the amounts confirmed onchain.</p><div class="stack" style="gap:8px;width:100%">
+      <div class="between sm"><span class="muted">Loss realised (estimate)</span><span class="num loss" style="font-weight:600">−$344.40</span></div>
+      <a class="btn btn-primary btn-block" href="07-log.html"><svg class="i "><use href="#i-file"/></svg>View record</a>
+      <div class="grid2" style="gap:8px"><a class="btn btn-outline btn-sm" href="#">Solscan <svg class="i "><use href="#i-external"/></svg></a><button class="btn btn-ghost btn-sm">Harvest another</button></div></div></div></div>
+  </div>
+  <p class="xs muted">Swap amounts in these states come from the 13 Dec quote, shown for layout. In the app they come from the confirmed transaction.</p>
+</div></main><footer class="app"><div class="container foot">
+  <span>Estimate, not tax advice. Check your jurisdiction.</span>
+  <span>Data by <a href="https://www.coingecko.com/en/api">Coingecko API</a></span>
+  <span>Swaps routed by Jupiter and signed only in your wallet</span>
+</div></footer>
+<script src="mock.js"></script>
+</body>
+</html>

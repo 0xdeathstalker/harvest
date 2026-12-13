@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>07 · Harvest log</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="app"><div class="container">
+  <div class="brand"><span class="logo"><svg class="i "><use href="#i-sprout"/></svg></span>Harvest</div>
+  <span class="badge badge-secondary hide-sm"><span class="dot gain"></span>Solana mainnet</span>
+  <span class="sp"></span>
+  <button class="btn btn-ghost btn-sm" aria-label="Toggle theme"><svg class="i "><use href="#i-moon"/></svg></button>
+  <button class="btn btn-outline btn-sm"><span class="avatar sm">P</span><span class="mono">5g1m…fn8E</span><svg class="i "><use href="#i-chevron-down"/></svg></button>
+</div></header><main><div class="container stack">
+  <div class="between"><div><h1>Harvest log</h1><p class="muted">Every harvest from this session, priced with CoinGecko in the minute before the swap.</p></div>
+    <div class="row"><button class="btn btn-outline"><svg class="i "><use href="#i-plus"/></svg>Add past swap</button><button class="btn btn-primary"><svg class="i "><use href="#i-download"/></svg>Download CSV</button></div></div>
+  <div class="grid3">
+    <div class="card card-c stat"><div class="k">Realised this session</div><div class="v loss">−$344.40</div><div class="s">Estimate, not tax advice</div></div>
+    <div class="card card-c stat"><div class="k">Harvests</div><div class="v">1</div><div class="s">Not yet downloaded</div></div>
+    <div class="card card-c stat"><div class="k">Exposure kept</div><div class="v">85,071 MOODENG</div><div class="s">≈ $2,141.54 at quote</div></div>
+  </div>
+  <div class="card"><div style="overflow:auto"><table class="table">
+    <thead><tr><th>Date (UTC)</th><th>Sold</th><th>Received</th><th class="r">Proceeds</th><th class="r">Cost basis</th><th class="r">Realised</th><th></th></tr></thead>
+    <tbody><tr>
+      <td class="num">2026-12-13 14:02</td>
+      <td><div class="token"><span class="avatar sm">PN</span><span class="num">95,318.65 Pnut</span></div></td>
+      <td><div class="token"><span class="avatar sm">MO</span><span class="num">85,071.09 MOODENG</span></div></td>
+      <td class="r num">$2,153.24</td><td class="r num">$2,497.64</td><td class="r num loss" style="font-weight:500">−$344.40</td>
+      <td class="r"><a class="btn btn-ghost btn-sm" href="#"><svg class="i "><use href="#i-external"/></svg></a></td></tr></tbody></table></div>
+    <div class="card-f foot"><span>Illustrative row built from the 13 Dec quote. Real rows come from confirmed transactions.</span><span>Cost basis = CoinGecko average buy price</span><span>Data by Coingecko API</span></div></div>
+  <div class="grid2">
+    <div class="card"><div class="card-h"><h2>Add a past swap</h2><div class="card-d">Paste a transaction signature from this wallet to add its record.</div></div>
+      <div class="card-c row"><input class="input mono" placeholder="Transaction signature"><button class="btn btn-secondary">Add</button></div></div>
+    <div class="card"><div class="card-h"><h2>CSV preview</h2><div class="card-d">harvest-5g1m-2026-12-13.csv</div></div>
+      <div class="card-c"><pre class="mono muted" style="white-space:pre-wrap;line-height:1.6;font-size:11px"># Estimate, not tax advice. Check your jurisdiction.
+# Data by Coingecko API
+# Wallet: 5g1mPDQMYUc7ic4DwaSGHkvgdykbFZsjiswR8eKfdn8E
+"date_utc","signature","wallet","sold_symbol","sold_amount", …
+"2026-12-13T14:02:00.000Z","…","5g1m…","Pnut",95318.65, …</pre></div></div>
+  </div>
+</div></main><footer class="app"><div class="container foot">
+  <span>Estimate, not tax advice. Check your jurisdiction.</span>
+  <span>Data by <a href="https://www.coingecko.com/en/api">Coingecko API</a></span>
+  <span>Swaps routed by Jupiter and signed only in your wallet</span>
+</div></footer>
+<script src="mock.js"></script>
+</body>
+</html>

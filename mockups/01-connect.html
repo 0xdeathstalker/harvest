@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>01 · Connect</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="app"><div class="container">
+  <div class="brand"><span class="logo"><svg class="i "><use href="#i-sprout"/></svg></span>Harvest</div>
+  <span class="badge badge-secondary hide-sm"><span class="dot gain"></span>Solana mainnet</span>
+  <span class="sp"></span>
+  <button class="btn btn-ghost btn-sm" aria-label="Toggle theme"><svg class="i "><use href="#i-moon"/></svg></button>
+  <button class="btn btn-primary btn-sm"><svg class="i "><use href="#i-wallet"/></svg>Connect wallet</button>
+</div></header>
+<main><div class="container" style="max-width:720px;padding-top:48px">
+  <div class="stack" style="gap:28px;text-align:center;align-items:center">
+    <span class="badge"><svg class="i "><use href="#i-calendar"/></svg>Tax year 2026 closes in 18 days</span>
+    <h1 class="display">Harvest your Solana losses before 31 December.</h1>
+    <p class="muted" style="font-size:16px;max-width:560px">Find positions sitting at a loss, sell them into a closely correlated token so you keep your exposure, and download a record for your tax return.</p>
+    <div class="card card-c stack" style="width:100%;gap:14px;text-align:left">
+      <label class="label" for="w">Wallet address</label>
+      <div class="row"><input id="w" class="input mono" placeholder="Paste a Solana address" value=""><a class="btn btn-primary" href="02-overview.html">Analyse</a></div>
+      <div class="row muted xs" style="gap:12px"><span class="sep" style="flex:1"></span>or<span class="sep" style="flex:1"></span></div>
+      <button class="btn btn-outline btn-lg btn-block"><svg class="i "><use href="#i-wallet"/></svg>Connect wallet</button>
+      <p class="xs muted row"><svg class="i "><use href="#i-shield"/></svg>Analysing is read-only. Nothing is signed until you approve a swap in your wallet.</p>
+    </div>
+    <div class="grid3" style="text-align:left;width:100%">
+      <div class="card card-c"><div class="steps"><span class="st done"><span class="n">1</span></span></div><h3 style="margin-top:12px">Find losses</h3><p class="sm muted">Unrealised PnL per token from CoinGecko wallet data.</p></div>
+      <div class="card card-c"><div class="steps"><span class="st done"><span class="n">2</span></span></div><h3 style="margin-top:12px">Pick a twin</h3><p class="sm muted">Similar tokens ranked by 30-day return correlation.</p></div>
+      <div class="card card-c"><div class="steps"><span class="st done"><span class="n">3</span></span></div><h3 style="margin-top:12px">Harvest and record</h3><p class="sm muted">One Jupiter swap signed in your wallet, then a CSV record.</p></div>
+    </div>
+  </div>
+</div></main><footer class="app"><div class="container foot">
+  <span>Estimate, not tax advice. Check your jurisdiction.</span>
+  <span>Data by <a href="https://www.coingecko.com/en/api">Coingecko API</a></span>
+  <span>Swaps routed by Jupiter and signed only in your wallet</span>
+</div></footer>
+<script src="mock.js"></script>
+</body>
+</html>

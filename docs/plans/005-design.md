@@ -1,76 +1,135 @@
-# 005 — Design
+# 005 — Design (React + Vite + Tailwind + shadcn/ui)
 
-- **Status:** draft. **Decisions pending from the user:** the visual direction (light/calm or dark/trading), and its order relative to the real-wallet test.
+- **Status:** draft. Waiting on: user approval of the mockups (phase 0), then of this plan, and the colour mode (light or dark).
 - **Owner:** agent
 - **Why:**
-  - "Design and demo" is one of the five judging criteria.
-  - The 3-minute video shows the page the whole time.
-  - Today's page is plain, unstyled HTML.
+  - "Design and demo" is a judging criterion, and the 3-minute video shows the page throughout.
+  - The user wants an extremely polished, serious financial-product UI, not a playful one.
+  - User decision (13 Dec): React + Vite + Tailwind CSS, with **shadcn/ui for every UI element** using the user's preset `b27GcrRo`.
 - **Out of scope:**
-  - frameworks, component libraries, CSS libraries: stay with plain HTML, CSS and JS
-  - a logo or brand system beyond a wordmark
-  - multi-page routing
+  - changes to the server's logic or money maths
+  - routing or multiple pages
+  - component libraries beyond shadcn/ui and what's listed below
+  - illustrations, mascots, emoji, confetti
+
+## Stack
+
+All versions checked with `npm view` on 13 Dec.
+
+| Package | Version | Role |
+|---|---|---|
+| react, react-dom | 19.3 | UI |
+| vite, @vitejs/plugin-react | 8.4 / 6.3 | dev server with HMR, production build to `web/dist` |
+| tailwindcss, @tailwindcss/vite | 4.3 | styling; theme tokens set in CSS with `@theme` |
+| shadcn (CLI) | 4.24 | `init --template vite --preset b27GcrRo`. The preset sets theme, fonts, radius and component base. Components are copied into `web/src/components/ui`, added with `npx shadcn@latest add <name>` |
+| @solana/web3.js | **1.98.0 (pinned)** | `VersionedTransaction.deserialize`, already proven in plan 002. 3.x is a different API; not worth the risk now |
+| @solana/wallet-adapter-react, -wallets | 0.15.x | multi-wallet connect (Phantom, Solflare, Backpack) via hooks only. The wallet picker is built from a shadcn Dialog, not `-react-ui`, so every element is shadcn. Replaces the hand-written `window.phantom` code |
+| font: Inter (self-hosted woff2) or Geist | — | tabular figures (`font-feature-settings: "tnum"`) |
+
+**Effects of this change**
+- The CDN import is removed: `@solana/web3.js` gets bundled from npm. This closes the CDN risk logged in plan 002.
+- Dev-only dependencies grow (Vite, React, Tailwind). The server keeps zero runtime dependencies.
+- **Dev:** run Vite on 5173, proxying `/api` to the Node server on 3000.
+- **Production:** `vite build` produces static files, and the Node server serves `web/dist`. It stays one process and one deploy; the CoinGecko key stays on the server.
+
+## Design direction
+
+The preset `b27GcrRo` decides the base theme (colours, fonts, radius). The rules below apply on top of it and never override its tokens without the user's approval.
+
+"Private-bank statement, not a trading game."
+
+- **Restraint:** neutral greys with one accent colour, and red or green only for amounts. No gradients, glows or neon.
+- **Typography:**
+  - Inter or Geist
+  - big tabular figures for money
+  - small caps or muted labels
+  - a strict type scale: 12 / 14 / 16 / 20 / 28 / 40
+- **Structure:**
+  - generous spacing on an 8px grid
+  - 1px hairline borders, a 10–12px radius
+  - one shadow level, used only for the drawer
+- **Motion:** 150–200ms ease-out for state changes only, switched off under `prefers-reduced-motion`.
+- **Trust cues:** guardrail badges with text (not colour alone), "estimate" labels beside modelled numbers, and data-source footnotes.
+- **Reference feel:** Linear, Mercury, Stripe dashboard.
 
 ## Phases
 
-### Phase 1 — Direction (needs a user decision)
-- [ ] Pick one:
-  - (a) light, calm, receipt-like: recommended for a tax and money tool
-  - (b) dark trading-terminal style
-- [ ] Define tokens as CSS custom properties: colours (surface, text, muted, loss red, gain green, warn amber), type scale, spacing, radius. One `:root` block.
-- [ ] Use tabular numerals for all figures (`font-variant-numeric: tabular-nums`).
-- **Done when:** the tokens are in `public/index.html` and the user has approved the direction.
+### Phase 0 — Mockups (done 13 Dec; awaiting user review)
+- [x] Read the preset: ran `shadcn init --preset b27GcrRo --template vite` in a throwaway folder outside the repo. Result: style `base-rhea`, Base UI, neutral, Inter, radius 0.625rem, lucide icons, light and dark tokens.
+- [x] Static mockups in `mockups/`: 9 screens plus an index, light and dark, desktop and 390px, using the preset tokens and live 13 Dec figures. See `mockups/README.md`.
+- [x] Checked by rendering every screen in headless Chrome; fixed hero figure wrapping, drawer under the mock bar, and mobile overflow.
+- **Done when:** the user approves the mockups or asks for changes. No React code is written before that.
 
-### Phase 2 — Layout and key screens
-- [ ] Three-step structure, with a visible step indicator: **1 Wallet → 2 Losses & twins → 3 Harvest**.
-- [ ] **Wallet summary card:**
-  - harvestable loss (large, red)
-  - estimated tax saved, with the rate input inline
+### Phase 1 — Scaffold and port without design changes (about 2h)
+- [ ] Install the shadcn/ui agent skill: `npx skills add shadcn/ui` (user-requested; skip if already installed).
+- [ ] Scaffold `web/`: `npx shadcn@latest init --preset b27GcrRo --template vite` (gives Vite + React + TypeScript + Tailwind v4 + the preset).
+  - **Vite only (user, 13 Dec).** The pasted command said `--template next`; the user confirmed Vite. Never use Next.js.
+- [ ] Proxy `/api` to the Node server. Add the scripts: `dev:web`, `build`, and `start` serving `web/dist`.
+- [ ] Add the shadcn components needed: button, card, input, label, table, badge, dialog, sheet, drawer, toggle-group, skeleton, alert, tooltip, separator, progress, sonner (toasts), collapsible, checkbox.
+- [ ] Set up the wallet adapter provider and connect button.
+- [ ] Port the logic from `public/index.html` into components:
+  - `WalletBar`
+  - `Summary`
+  - `LoserList` (with twins)
+  - `HarvestPanel` (quote, guardrails, sign, status)
+  - `HarvestLog` (records, CSV, import)
+- [ ] Move `public/csv.js` to `web/src/csv.ts`. Its tests import from the new path.
+- [ ] Delete `public/index.html` once the port works.
+- **Done when:**
+  - every flow from the old page works in the new one against the test wallet: losers, twins, quote, swap-tx built, import by signature, CSV download
+  - `npm test` and the typecheck are green
+  - `vite build` succeeds
+
+### Phase 2 — Design system on the preset (about 45m)
+- [ ] Review the preset's tokens. Add only what's missing: `loss`, `gain` and `warn` colours and tabular figures, as extra CSS variables beside the preset's.
+- [ ] Small composites built only from shadcn parts: `Stat` (Card + label + figure), `VerdictBadge` (Badge variants for ok, warn, block), `CorrelationBar` (Progress + text).
+- **Done when:** the components render together on a scratch page and the user approves the look.
+
+### Phase 3 — Screens (about 3h)
+- [ ] **Header:** wordmark, network label "Solana mainnet", wallet button.
+- [ ] **Hero summary:**
+  - harvestable loss (large)
+  - estimated tax saved with an inline rate input
   - positions found
   - realised PnL
-- [ ] **Loser cards** replace the table. Each card shows:
-  - token, value, unrealised loss, average buy price
-  - "Find twin" button
-  - twin list with a correlation bar and plain words: ≥0.8 "moves very closely", 0.6–0.8 "moves closely", below 0.6 "loosely related"
-  - each twin's liquidity (traders in 24h)
-- [ ] **Harvest drawer/panel:**
-  - size presets
-  - quote card
-  - guardrail badges (OK / WARN / BLOCK, with reasons)
-  - safety chips (mint, freeze, honeypot, GT score)
-  - sign button with a state label
-- [ ] **Success state:** "Harvested" with the transaction link, the record row (plan 003) and Download CSV.
-- **Done when:** the full flow on the test wallet looks finished at 1280px and 390px widths.
+- [ ] **Loser list:** sorted by loss, top 5 plus "show all". Each row expands to show its twins, with:
+  - a correlation bar and plain words ("moves very closely")
+  - days of data
+  - trader count
+- [ ] **Harvest drawer** (right side on desktop, bottom sheet on mobile):
+  - size control
+  - quote breakdown
+  - guardrail badges and reasons
+  - safety chips
+  - a primary sign button with a state label
+- [ ] **Success:** a "Harvested" card with the Solscan link and the new record. The log updates.
+- [ ] **Harvest log:** table, total, CSV download, import by signature.
+- **Done when:** the full flow looks finished at 1440px and 390px widths.
 
-### Phase 3 — States
-- [ ] Loading skeletons for losers, twins and quote.
-- [ ] Empty states:
-  - no losers ("No losing positions found. Nothing to harvest.")
-  - no twin (show the API's reason)
-  - no route
-- [ ] Error states for every fetch, with a retry button.
+### Phase 4 — States and accessibility (about 1.5h)
+- [ ] Loading skeletons. Empty states: no losers, no twin, no route.
+- [ ] Error states with retry.
 - [ ] Wallet states:
-  - Phantom not installed
-  - not connected (read-only mode note)
-  - connected to a different wallet than the one analysed
-  - user rejected the signature
+  - not installed
+  - analysed address differs from the connected wallet
+  - user rejected
   - transaction failed
   - confirmation timeout
-- **Done when:** each state can be triggered and screenshotted.
+- [ ] Keyboard path through the whole flow, visible focus, `aria-live` status, AA contrast, reduced motion.
+- **Done when:** each state can be triggered and looks intentional.
 
-### Phase 4 — Accessibility and motion basics
-- [ ] Labels on every input, visible keyboard focus, logical tab order, `aria-live` on status areas.
-- [ ] Contrast at WCAG AA for text and badges. Don't signal by colour alone: badges also carry text.
-- [ ] Motion limited to subtle transitions (150–200ms ease-out), disabled under `prefers-reduced-motion`.
-- **Done when:** the whole flow works by keyboard only, and a contrast check passes.
+### Phase 5 — Screenshots (about 30m)
+- [ ] Capture: summary, twins, quote with guardrails, a blocked quote, success, log. Put them in `docs/screenshots/` and link them from the README.
 
-### Phase 5 — Screenshot set
-- [ ] Capture the summary, a loser with twins, the quote with guardrails, success, and one blocked quote. These go in the README (2–4 required) and the demo.
-- **Done when:** the images are in `docs/screenshots/` and linked from the README.
-
-## Risks / open questions
-- **Time:** this competes with plan 003. If 15 Dec runs short, ship phases 1–3 and cut the motion polish.
-- **Cards vs table for wallets with 15+ losers:** cards get long. Sort by loss and show the top 5 with a "show all" link.
+## Risks
+- **Time** (about 8h total): if 14 Dec runs late, ship phases 1–3 and trim phase 4 to the main states.
+- **Preset with Vite:** verified 13 Dec in a throwaway folder: `--template vite` with the preset works. The first attempt failed on a network reset during npm install; re-running `init --preset b27GcrRo` inside the folder completed it.
+- **Loss figures disagree (found 13 Dec, needs its own plan):** CoinGecko PnL's `unrealized_pnl` for Pnut is −$4,722.98, but balance × (price − avg buy) is about −$1,366. The current quote card scales the first; the CSV record uses the second. The mockups show the record's method (−$344.40 for 25%). Investigate before phase 3.
+- **Wallet adapter bundle size and polyfills:** wallet-adapter can need `buffer`. If it breaks the Vite build, fall back to Phantom only via `window.phantom` (the code we already have).
+- **Porting regressions on the money path:** phase 1 changes no design and retests every flow before any styling.
 
 ## Log
-- 2026-12-13: plan drafted; direction pending the user's decision.
+- 2026-12-13: plan drafted (plain HTML/CSS).
+- 2026-12-13: rewritten for React + Vite + Tailwind at the user's request; package versions checked.
+- 2026-12-13: shadcn/ui for every element with preset b27GcrRo (user). Checked: shadcn CLI 4.24.1 supports `--template vite` and `--preset`.
+- 2026-12-13: phase 0 mockups built in `mockups/` (9 screens + index, light/dark, mobile). Template fixed to Vite only. Logged the unrealised-loss mismatch.
