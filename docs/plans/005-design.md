@@ -1,6 +1,6 @@
 # 005 — Design (React + Vite + Tailwind + shadcn/ui)
 
-- **Status:** draft. Waiting on: user approval of the mockups (phase 0), then of this plan, and the colour mode (light or dark).
+- **Status:** in-progress. Approved 13 Dec with **dark mode as the default**.
 - **Owner:** agent
 - **Why:**
   - "Design and demo" is a judging criterion, and the 3-minute video shows the page throughout.
@@ -54,9 +54,9 @@ The preset `b27GcrRo` decides the base theme (colours, fonts, radius). The rules
 
 ## Phases
 
-### Phase 0 — Mockups (done 13 Dec; awaiting user review)
+### Phase 0 — Mockups (done, approved 13 Dec)
 - [x] Read the preset: ran `shadcn init --preset b27GcrRo --template vite` in a throwaway folder outside the repo. Result: style `base-rhea`, Base UI, neutral, Inter, radius 0.625rem, lucide icons, light and dark tokens.
-- [x] Static mockups in `mockups/`: 9 screens plus an index, light and dark, desktop and 390px, using the preset tokens and live 13 Dec figures. See `mockups/README.md`.
+- [x] Static mockups in `mockups/` (local only: gitignored at the user's request, the reference for phases 2–4): 9 screens plus an index, light and dark, desktop and 390px, using the preset tokens and live 13 Dec figures. See `mockups/README.md`.
 - [x] Checked by rendering every screen in headless Chrome; fixed hero figure wrapping, drawer under the mock bar, and mobile overflow.
 - **Done when:** the user approves the mockups or asks for changes. No React code is written before that.
 
@@ -133,3 +133,4 @@ The preset `b27GcrRo` decides the base theme (colours, fonts, radius). The rules
 - 2026-12-13: rewritten for React + Vite + Tailwind at the user's request; package versions checked.
 - 2026-12-13: shadcn/ui for every element with preset b27GcrRo (user). Checked: shadcn CLI 4.24.1 supports `--template vite` and `--preset`.
 - 2026-12-13: phase 0 mockups built in `mockups/` (9 screens + index, light/dark, mobile). Template fixed to Vite only. Logged the unrealised-loss mismatch.
+- 2026-12-13: mockups approved, dark mode default. `mockups/` removed from git tracking and ignored (user).
