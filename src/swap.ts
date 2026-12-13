@@ -1,4 +1,5 @@
 import { cgGet } from "./coingecko.ts";
+import { WSOL } from "./record.ts";
 
 const JUP = "https://lite-api.jup.ag/swap/v1";
 export const SLIPPAGE_BPS = 100;
@@ -89,12 +90,18 @@ export async function quoteHarvest(inputMint: string, outputMint: string, amount
   };
 }
 
+// Pure: body for Jupiter's /swap. By default Jupiter pays a WSOL input from native SOL, which would sell the
+// wrong asset: the SOL position we list is the wrapped balance (plan 008).
+export function swapRequestBody(quote: any, userPublicKey: string) {
+  return { quoteResponse: quote, userPublicKey, dynamicComputeUnitLimit: true, wrapAndUnwrapSol: quote.inputMint !== WSOL };
+}
+
 // Unsigned swap transaction for the user's wallet to sign. The server never signs.
 export async function buildSwapTx(quote: any, userPublicKey: string): Promise<{ swapTransaction: string; lastValidBlockHeight: number }> {
   const res = await fetch(`${JUP}/swap`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ quoteResponse: quote, userPublicKey, dynamicComputeUnitLimit: true }),
+    body: JSON.stringify(swapRequestBody(quote, userPublicKey)),
   });
   const json = await res.json();
   if (!res.ok || !json.swapTransaction) throw new Error(`Jupiter swap build failed: ${json.error ?? res.status}`);

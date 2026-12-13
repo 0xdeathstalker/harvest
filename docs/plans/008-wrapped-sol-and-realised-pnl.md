@@ -1,6 +1,6 @@
 # 008 — Wrapped SOL swaps and the realised PnL figure
 
-- **Status:** draft
+- **Status:** in-progress
 - **Owner:** agent
 - **Why:** two money bugs found while testing plan 005, both confirmed live on 2026-12-13 with the test wallet `5g1m…dn8E`.
   1. **Selling wrapped SOL spends the wrong asset.** The SOL row is the wrapped SOL (WSOL) balance, but Jupiter's default (`wrapAndUnwrapSol: true`) pays with native SOL.
@@ -22,9 +22,9 @@
 ## Phases
 
 ### Phase 1 — sell wrapped SOL from the wrapped balance (about 30m)
-- [ ] `src/swap.ts`: add a small pure function that builds the Jupiter `/swap` request body, with `wrapAndUnwrapSol: false` when `quote.inputMint` is WSOL. Every other input keeps today's behaviour, so swaps into SOL still deliver native SOL. `buildSwapTx` uses it.
-- [ ] Reuse the `WSOL` constant from `src/record.ts`.
-- [ ] `test/swap.test.ts`: one test: WSOL input gives `false`; another token into WSOL gives `true`.
+- [x] `src/swap.ts`: add a small pure function that builds the Jupiter `/swap` request body, with `wrapAndUnwrapSol: false` when `quote.inputMint` is WSOL. Every other input keeps today's behaviour, so swaps into SOL still deliver native SOL. `buildSwapTx` uses it.
+- [x] Reuse the `WSOL` constant from `src/record.ts`.
+- [x] `test/swap.test.ts`: one test: WSOL input gives `false`; another token into WSOL gives `true`.
 - **Done when:**
   - `npm test` passes
   - `POST /api/swap-tx` for 25% of the test wallet's WSOL returns a transaction (today: 502)
@@ -65,3 +65,5 @@ CoinGecko lists native SOL as its own balance (address `1111…1111`, 32 ones), 
 
 ## Log
 - 2026-12-13: drafted. Causes confirmed with read-only calls to the CoinGecko balances and PnL endpoints, Solana RPC balances, and four Jupiter builds (25% and 0.25%, wrap on and off). Nothing was signed or sent.
+- 2026-12-13: approved by the user: phases 1, 2 and 4 now; phase 3 held until the real-wallet swap and the deployment are done.
+- 2026-12-13: phase 1 done. `npm test` 18 pass, typecheck clean. `/api/swap-tx` for 25% of the test wallet's WSOL into MEW now builds (was 502). Mainnet simulation, nothing signed: err null, WSOL account down by exactly the quoted 5,845.818314173, native SOL down 0.000005 (the fee). Pnut into MEW still builds and simulates the same way.

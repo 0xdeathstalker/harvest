@@ -22,7 +22,7 @@ Every large change gets a plan here before code is written. That covers new feat
 | 005 | [Design](005-design.md) | done | 14 Dec |
 | 006 | [Testing and verification](006-testing-and-verification.md) | draft | ongoing; gate on 15 Dec |
 | 007 | [Loss from the held balance](007-loss-from-held-balance.md) | done | 14 Dec |
-| 008 | [Wrapped SOL and realised PnL](008-wrapped-sol-and-realised-pnl.md) | draft | 14 Dec |
+| 008 | [Wrapped SOL and realised PnL](008-wrapped-sol-and-realised-pnl.md) | in-progress | 14 Dec |
 
 **Suggested order:**
 1. 006 phases 1–2 (scripts, about 1h)
