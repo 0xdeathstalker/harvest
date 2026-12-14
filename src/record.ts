@@ -1,9 +1,8 @@
 export const WSOL = "So11111111111111111111111111111111111111112";
-const TOKEN_ACCOUNT_RENT = 2_039_280; // lamports locked when a token account is opened
 const MAX_PRICE_AGE_SEC = 3600;
 
 // Pure: net balance change per mint for `wallet` in one parsed transaction (UI units).
-// Native SOL is merged into WSOL; the network fee and token-account rent are excluded,
+// Native SOL is merged into WSOL; the network fee and token-account deposits are excluded,
 // so only the trade itself remains. Ported from TrueFill, where it was tested on live swaps.
 export function balanceDeltas(tx: any, wallet: string): Map<string, number> {
   const deltas = new Map<string, number>();
@@ -14,10 +13,12 @@ export function balanceDeltas(tx: any, wallet: string): Map<string, number> {
   if (i >= 0) {
     let lamports = meta.postBalances[i] - meta.preBalances[i];
     if (i === 0) lamports += meta.fee; // fee payer: fee is reported separately
-    const pre = new Set(meta.preTokenBalances.filter((b: any) => b.owner === wallet).map((b: any) => b.accountIndex));
-    const post = new Set(meta.postTokenBalances.filter((b: any) => b.owner === wallet).map((b: any) => b.accountIndex));
-    for (const a of post) if (!pre.has(a)) lamports += TOKEN_ACCOUNT_RENT; // opened: rent is refundable, not spent
-    for (const a of pre) if (!post.has(a)) lamports -= TOKEN_ACCOUNT_RENT; // closed: rent refund, not earned
+    // Deposit locked in a token account: its SOL balance, minus the wrapped SOL it holds. Solana has changed the amount, so never assume it.
+    const deposit = (b: any, balances: number[]) => balances[b.accountIndex] - (b.mint === WSOL ? Math.round(Number(b.uiTokenAmount.uiAmountString) * 1e9) : 0);
+    const own = (list: any[]) => list.filter((b) => b.owner === wallet);
+    const has = (list: any[], b: any) => list.some((x) => x.accountIndex === b.accountIndex);
+    for (const b of own(meta.postTokenBalances)) if (!has(meta.preTokenBalances, b)) lamports += deposit(b, meta.postBalances); // opened: refundable, not spent
+    for (const b of own(meta.preTokenBalances)) if (!has(meta.postTokenBalances, b)) lamports -= deposit(b, meta.preBalances); // closed: refund, not earned
     if (lamports !== 0) add(WSOL, lamports / 1e9);
   }
   for (const b of meta.preTokenBalances) if (b.owner === wallet) add(b.mint, -Number(b.uiTokenAmount.uiAmountString));

@@ -11,11 +11,27 @@ const tx = (meta: any, keys: any[] = [{ pubkey: W }]) => ({ blockTime: 1_797_000
 
 test("fillFromTx: token -> token; new twin account rent and fee not counted", () => {
   const t = tx({
-    preBalances: [1_000_000_000], postBalances: [1_000_000_000 - 5_000 - 2_039_280],
+    preBalances: [1_000_000_000], postBalances: [1_000_000_000 - 5_000 - 2_039_280, 0, 2_039_280],
     preTokenBalances: [bal(1, PNUT, "100")],
     postTokenBalances: [bal(1, PNUT, "0"), bal(2, MOO, "88.5")],
   });
   assert.deepEqual(fillFromTx(t, W, PNUT, MOO), { blockTime: 1_797_000_030, inAmount: 100, outAmount: 88.5, feeSol: 0.000005 });
+});
+
+// Balances from two mainnet transactions of 14 Dec 2026, when opening an account locked 754,475 lamports (plan 012).
+test("balanceDeltas: account deposits come from the transaction, not a fixed amount", () => {
+  const WIF = "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm", PENGU = "2zMMhcVQEXDtdE6vsFS7S7D5oUodfJHE8vd1gnBouauv";
+  const buy = tx({ fee: 10_000, preBalances: [5_000_000, 0], postBalances: [1_735_525, 754_475], preTokenBalances: [], postTokenBalances: [bal(1, WIF, "1.308692")] });
+  assert.deepEqual(detectSwapMints(buy, W), { inMint: WSOL, outMint: WIF });
+  assert.equal(fillFromTx(buy, W, WSOL, WIF).inAmount, 0.0025);
+  const harvest = tx({
+    fee: 276_878, preBalances: [1_735_525, 754_475, 0], postBalances: [704_172, 754_475, 754_475],
+    preTokenBalances: [bal(1, WIF, "1.308692")], postTokenBalances: [bal(1, WIF, "0.981519"), bal(2, PENGU, "11.567132")],
+  });
+  assert.deepEqual(detectSwapMints(harvest, W), { inMint: WIF, outMint: PENGU });
+  // Made-up case: selling 0.25 SOL from a wrapped account that closes. Its deposit returns to the wallet and isn't income.
+  const unwrap = tx({ preBalances: [1_000_000_000, 250_754_475, 754_475], postBalances: [1_000_000_000 - 5_000 + 754_475, 0, 754_475], preTokenBalances: [bal(1, WSOL, "0.25"), bal(2, WIF, "0")], postTokenBalances: [bal(2, WIF, "9")] });
+  assert.equal(fillFromTx(unwrap, W, WSOL, WIF).inAmount, 0.25);
 });
 
 test("fillFromTx: token -> SOL counts native SOL received", () => {
