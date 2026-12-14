@@ -66,7 +66,7 @@ Any Node 22 host also works: `npm run build`, then `npm start`.
 
 ## Screenshots
 
-Live data for a public, high-volume Solana wallet, captured 13 Dec 2026. No mocked numbers.
+Live data for a public, high-volume Solana wallet, captured from the live app on 14 Dec 2026. No mocked numbers.
 
 **Harvestable losses and estimated tax saved**
 ![Summary cards and the table of losing positions](docs/screenshots/02-summary.png)
@@ -77,7 +77,7 @@ Live data for a public, high-volume Solana wallet, captured 13 Dec 2026. No mock
 **Quote with guardrails, before anything is signed**
 ![Harvest drawer for PENGU into MEW with all checks passed](docs/screenshots/04-quote.png)
 
-**A swap Harvest blocks: 32% price impact**
+**A swap Harvest blocks: 11% price impact**
 ![Harvest drawer for Fartcoin into GOAT, blocked as too risky](docs/screenshots/05-quote-blocked.png)
 
 **Harvest log, built from the confirmed transaction and exported as CSV** (here, a past swap added by its signature)
