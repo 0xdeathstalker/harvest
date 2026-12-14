@@ -232,7 +232,7 @@ export default function App() {
                       </EmptyMedia>
                       <EmptyTitle>Nothing to harvest</EmptyTitle>
                       <EmptyDescription>
-                        No position in this wallet is below its average buy price. Stablecoins and positions under $1 are not
+                        No position in this wallet is below its average buy price. Stablecoins and positions under $0.10 are not
                         counted.
                       </EmptyDescription>
                     </EmptyHeader>

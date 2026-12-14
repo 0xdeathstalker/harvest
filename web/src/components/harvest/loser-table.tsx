@@ -153,7 +153,7 @@ export function LoserTable({ losers, onHarvest }: { losers: Loser[]; onHarvest: 
     <Card>
       <CardHeader>
         <CardTitle>Positions at a loss</CardTitle>
-        <CardDescription>Sorted by unrealised loss. Stablecoins and positions under $1 are excluded.</CardDescription>
+        <CardDescription>Sorted by unrealised loss. Stablecoins and positions under $0.10 are excluded.</CardDescription>
         {!isMobile && (
         <CardAction>
           <InputGroup className="w-56">

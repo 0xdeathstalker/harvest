@@ -9,7 +9,7 @@ const h = (mint: string, coinId: string | null, priceUsd: number, balance = 10) 
 const p = (mint: string, avgBuyUsd: number | null, bought = 10, sold = 0, avgSellUsd: number | null = null) => ({ mint, avgBuyUsd, avgSellUsd, bought, sold });
 
 test("pickLosers: keeps only real losses; drops gains, stablecoins, dust, missing PnL; biggest loss first", () => {
-  const holdings = [h("A", "a", 10), h("B", "b", 5), h("USDT", "tether", 0.99), h("D", "d", 0.01), h("G", "g", 2), h("N", null, 3)];
+  const holdings = [h("A", "a", 10), h("B", "b", 5), h("USDT", "tether", 0.99), h("D", "d", 0.009), h("G", "g", 2), h("N", null, 3)];
   const pnl = [p("A", 12), p("B", 20), p("USDT", 1), p("D", 1), p("G", 1), p("N", null)];
   const losers = pickLosers(holdings, pnl, new Set(["tether"]));
   assert.deepEqual(losers.map((l) => [l.mint, l.lossUsd]), [["B", -150], ["A", -20]]);

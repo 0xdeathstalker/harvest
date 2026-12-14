@@ -3,7 +3,7 @@ import {
   dailyCloses, type Holding, type TokenPnl,
 } from "./coingecko.ts";
 
-export const MIN_VALUE_USD = 1; // ignore dust positions
+export const MIN_VALUE_USD = 0.1; // ignore dust positions
 export const MIN_OVERLAP_DAYS = 14; // minimum shared daily returns for a correlation to count
 export const MIN_TWIN_TRADERS_24H = 50; // a twin must be liquid enough to actually buy into
 

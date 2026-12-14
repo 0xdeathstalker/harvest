@@ -7,3 +7,4 @@ node_modules/
 mockups/
 web/dist/
 *.tsbuildinfo
+video/
