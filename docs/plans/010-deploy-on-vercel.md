@@ -1,6 +1,6 @@
 # 010 — Deploy frontend and backend on Vercel
 
-- **Status:** in-progress
+- **Status:** done
 - **Owner:** agent (code, checks) and user (accounts, secrets, approvals)
 - **Why:** the submission needs a live link. Judges may open it at any time until 22 Dec, and a free Render service sleeps after 15 idle minutes and takes about a minute to wake. On Vercel the page comes from a CDN and the backend usually starts in a second or two. The user chose Vercel on 2026-12-13.
 - **Replaces:** plan 004 phase 3.
@@ -51,7 +51,7 @@ One project, one URL, so no CORS setup. Local development doesn't change: `npm r
 - [x] **Ask the user before the first production deploy**: it makes the app public.
 - [x] Check that neither key appears in the browser bundle, API responses or function logs.
 - [x] Run the main flow on the live URL at 1440px and 390px: landing, wallet, twins, quote, past swap by signature, CSV, Back button.
-- [ ] Leave it idle for an hour, then time the first page load and the first "Analyse".
+- [x] Leave it idle for an hour, then time the first page load and the first "Analyse".
 - [x] README: live link and a short deploy section. CLAUDE.md: layout and commands. Tick plan 004 phase 3.
 - **Done when:** someone without a Vercel login can use the live URL, and every check above is logged.
 
@@ -86,3 +86,4 @@ Render's free plan runs the existing server unchanged: a fresh clone installed, 
   - headless Chrome on the live URL at 1440px and 390px: landing, wallet, twins, quote, Back, past swap by signature, CSV and refresh all work, with no console or network errors and no sideways scroll
   - neither key appears in the browser bundle, API responses, function error logs or git history
   - still open: timing after an idle hour; signing with a real wallet (plan 006 phase 4)
+- 2026-12-14: idle test: after an hour without requests from us, the first page load took 1.0 s and the first "Analyse" 1.8 s; right after that, 0.4 s and 0.5 s. Visits by anyone else during that hour weren't ruled out. Plan done; signing with a real wallet is tracked in plan 006 phase 4.
