@@ -8,3 +8,4 @@ mockups/
 web/dist/
 *.tsbuildinfo
 video/
+docs/plans/011-demo-video.md

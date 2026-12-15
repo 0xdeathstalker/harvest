@@ -25,7 +25,6 @@ Every large change gets a plan here before code is written. That covers new feat
 | 008 | [Wrapped SOL and realised PnL](008-wrapped-sol-and-realised-pnl.md) | in-progress | 14 Dec |
 | 009 | [URLs and the Back button](009-urls-and-back-button.md) | done | 14 Dec |
 | 010 | [Deploy on Vercel](010-deploy-on-vercel.md) | done | 14 Dec |
-| 011 | [Demo video](011-demo-video.md) | in-progress | 15 Dec |
 | 012 | [Real token-account deposits](012-real-account-deposits.md) | done | 15 Dec |
 
 **Suggested order:**
