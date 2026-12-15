@@ -10,7 +10,7 @@
     "dev:web": "npm --prefix web run dev",
     "build": "npm --prefix web run build",
     "start": "node --env-file-if-exists=.env src/server.ts",
-    "test": "node --test test/harvest.test.ts test/swap.test.ts test/record.test.ts test/route.test.ts test/fx.test.ts test/history.test.ts",
+    "test": "node --test test/harvest.test.ts test/swap.test.ts test/record.test.ts test/route.test.ts test/fx.test.ts test/history.test.ts test/lots.test.ts",
     "typecheck": "tsc --noEmit && npm --prefix web exec -- tsc -b"
   },
   "devDependencies": {

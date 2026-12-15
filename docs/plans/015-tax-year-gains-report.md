@@ -1,6 +1,6 @@
 # 015 — Tax-year gains report
 
-- **Status:** draft
+- **Status:** in-progress
 - **Owner:** agent
 - **Priority:** 3 of 5. Needs 014 (every swap, priced) and 013 (the user's currency).
 - **Why:** Harvest's CSV covers only harvested swaps, and its cost is CoinGecko's average buy price, so it's an estimate. A gains report has to match each sale to the purchases it came from, using the method the user's country requires, and list every gain and loss of the year.
@@ -21,10 +21,10 @@
 ## Phases
 
 ### Phase 1 — lots
-- [ ] `src/lots.ts` (new, pure): turns 014's swaps into acquisitions ("lots") and disposals, per token. A swap is both: a disposal of what was sold and an acquisition of what was received, at the received value.
-- [ ] Network fees: add to cost or subtract from proceeds, as a setting per method.
-- [ ] Incoming transfers create lots with **unknown cost**. They're never zero; the user can enter a cost, or link the sending wallet if it's theirs (phase 4).
-- [ ] `test/lots.test.ts`: a buy, a partial sell, a routed swap, a transfer in, a fee.
+- [x] `web/src/lib/lots.ts` (new, pure; **changed** from `src/` because the swaps are already loaded in the browser by 014's tab): `taxEvents` turns 014's swaps into acquisitions ("lots") and disposals, per token. A swap is both: a disposal of what was sold and an acquisition of what was received, at the received value (else the sold value; unknown when neither is priced or there's no exchange rate), converted at the swap's rate.
+- [x] Network fees: **cut.** CoinGecko's trade rows carry no fee, and a Solana fee is about 0.000005 SOL. SOL legs read from the RPC already include the wallet's tips. The report says fees aren't included.
+- [x] Incoming transfers create lots with **unknown cost**. **Changed:** 014 lists transfers by signature without amounts, so the matcher (phase 2) treats any quantity sold beyond what the year's swaps acquired as an unknown-cost lot: bought before the year, or received by transfer. They're never zero; the user can enter a cost, or link the sending wallet if it's theirs (phase 4).
+- [x] `test/lots.test.ts`: a buy, a partial sell and unpriced sides. Routed swaps are already joined into one swap by 014 (`joinTradeRows`, tested there); transfers in are tested with the matcher.
 - **Done when:** lots for the user's wallet match its real history (one WIF buy, one partial sell, one PENGU acquisition).
 
 ### Phase 2 — matching methods
@@ -60,3 +60,4 @@
 
 ## Log
 - 2026-12-15: drafted after a gap review against the target description.
+- 2026-12-15: phase 1 done. `npm test` 35/35. The user's wallet, live: dispose 0.0025 SOL and acquire 1.308692 WIF at $0.1424; dispose 0.327173 WIF and acquire 11.567132 PENGU at $0.0354. That's the WIF buy, the partial sell and the PENGU acquisition. The SOL came by transfer, so it gets an unknown cost in phase 2.
