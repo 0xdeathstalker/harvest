@@ -131,8 +131,8 @@ Node 22.18+ runs `.ts` directly (type stripping). Use only erasable TS syntax (n
 - `src/server.ts`: local server, only the port and `listen`
 - `api/index.ts`: the same handler as a Vercel function; `vercel.json` has the build, rewrites and time limit
 - `src/app.ts`: request handler. Serves the built app from `web/dist` (path traversal blocked; on Vercel the CDN does this) and these endpoints. Responses are `no-store`, except twins, which Vercel's CDN keeps for an hour:
-  - `GET /api/losers?wallet=`
-  - `GET /api/twins?mint=&coinId=`
+  - `GET /api/losers?wallet=` (Solana or EVM address)
+  - `GET /api/twins?mint=&coinId=[&network=]`
   - `GET /api/quote?inputMint=&outputMint=&balanceRaw=&percent=`
   - `POST /api/swap-tx`
   - `GET /api/tx-status?signature=`
@@ -140,6 +140,8 @@ Node 22.18+ runs `.ts` directly (type stripping). Use only erasable TS syntax (n
   - `GET /api/fx[?currency=&ts=]`: fiat currencies with live rates per USD, or the USD rate at a past time (`src/fx.ts`, BTC-implied)
   - `GET /api/history?wallet=&year=&currency=[&cursor=]`: one step of the swap history; follow `next` until null
   - `GET /api/transfers?wallets=a,b[,…]&year=`: moves between the user's own wallets (`transfersBetween`, `movesFromTx` in `src/history.ts`)
+  - `GET /api/lp-moves?wallet=&year=[&before=]`: one step (50 transactions) of the year's liquidity adds and removes, priced (`lpMovesPage`); follow `next` until null
+- `src/lp.ts` (pure, plan 017): `lpMoveFromTx` reads a PumpSwap or Meteora DAMM v2 add or remove from a transaction
 - `web/src/lib/`:
   - `api.ts`: typed API client plus confirmation and record polling
   - `format.ts`: money, price and amount formatting
@@ -149,7 +151,7 @@ Node 22.18+ runs `.ts` directly (type stripping). Use only erasable TS syntax (n
   - `currency.tsx`: display currency (`useCurrency`, `useMoney`)
   - `route.ts`: `/` and `/w/<address>` over the History API (no router library). `parseRoute` is pure and tested from `test/route.test.ts`; the harvest drawer is history state on the wallet page; `holdPage` blocks Back and tab close during a swap
 - `web/src/components/harvest/`: screens
-  - `connect-hero`, `summary-stats`, `loser-table` (with twins), `swap-history` (its own tab; `useSwapHistory` loads once for it and the report), `tax-report` (FIFO report, exports, the user's other wallets)
+  - `connect-hero`, `summary-stats`, `loser-table` (with twins), `swap-history` (its own tab; `useSwapHistory` loads once for it and the report), `tax-report` (FIFO report, exports, the user's other wallets), `lp-moves` (liquidity moves, listed for review)
   - `harvest-sheet` (quote, guardrails, signing)
   - `harvest-log`, `wallet-button`, `app-header`, `steps`
 - `web/src/components/ui/`: shadcn components. Edit their variants, not their call sites, for styling.

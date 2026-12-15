@@ -1,4 +1,4 @@
-import { balanceDeltas } from "./record.ts";
+import { balanceDeltas, WSOL } from "./record.ts";
 
 // Liquidity-pool moves (plan 017). Programs whose adds and removes CoinGecko's liquidity_events also
 // track on Solana (checked 15 Dec 2026), so detection can be cross-checked against it.
@@ -22,7 +22,8 @@ export function lpMoveFromTx(tx: any, wallet: string): LpMove | null {
   const ix = [...tx.transaction.message.instructions, ...(tx.meta.innerInstructions ?? []).flatMap((x: any) => x.instructions)];
   const program = ix.map((i: any) => i.programId).find((p: string) => p in LP_PROGRAMS);
   if (!program) return null;
-  const d = [...balanceDeltas(tx, wallet)].filter(([, v]) => v !== 0);
+  // SOL dust (a lamport of rounding when the SOL went to another account) would pass for a pool token.
+  const d = [...balanceDeltas(tx, wallet)].filter(([m, v]) => (m === WSOL ? Math.abs(v) >= 1e-5 : v !== 0));
   const ins = d.filter(([, v]) => v > 0), outs = d.filter(([, v]) => v < 0);
   const pick = (share: [string, number][], tokens: [string, number][], kind: LpMove["kind"]): LpMove | null =>
     share.length === 1 && tokens.length === 2 // both pool tokens: a swap through the same program is one in, one out

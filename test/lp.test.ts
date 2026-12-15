@@ -35,3 +35,11 @@ test("lpMoveFromTx: a PumpSwap swap in the same pool is not an LP move", () => {
   const s = JSON.parse(readFileSync(new URL("./fixtures/lp-swap.json", import.meta.url), "utf8"));
   assert.equal(lpMoveFromTx(s.tx, s.tx_from_address), null);
 });
+
+test("lpMoveFromTx: a removal that leaves a lamport of SOL behind is not read as an add", () => {
+  const { event: e, tx } = fixtures.find((f) => f.event.kind === "remove" && f.event.dex === "pumpswap")!;
+  const WSOL_ = "So11111111111111111111111111111111111111112";
+  // The signer gets the base token and gives up LP tokens; its SOL moves by 1 lamport (the SOL went to another account).
+  const lamport = { ...tx, meta: { ...tx.meta, postBalances: tx.meta.postBalances.map((b: number, i: number) => (i === 0 ? tx.meta.preBalances[0] - tx.meta.fee - 1 : b)), postTokenBalances: tx.meta.postTokenBalances.filter((b: any) => !(b.owner === e.tx_from_address && b.mint === WSOL_)), preTokenBalances: tx.meta.preTokenBalances.filter((b: any) => !(b.owner === e.tx_from_address && b.mint === WSOL_)) } };
+  assert.equal(lpMoveFromTx(lamport, e.tx_from_address), null);
+});

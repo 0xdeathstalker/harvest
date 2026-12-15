@@ -4,6 +4,7 @@
 import { balanceDeltas, detectSwapMints, fillFromTx, priceAt } from "./record.ts";
 import { cgGet, EVM_ADDRESS, EVM_NETWORKS, isEvm, minuteCandlesBefore } from "./coingecko.ts";
 import { rpc, rpcBatch } from "./solana.ts";
+import { lpMoveFromTx, type LpMove } from "./lp.ts";
 
 export type Leg = { mint: string; amount: number; priceUsd: number | null };
 export type Swap = {
@@ -332,4 +333,31 @@ export async function transfersBetween(wallets: string[], year: number, now = Da
     batch.forEach((s, j) => moves.push(...movesFromTx(txs[j], wallets, s)));
   }
   return { moves: moves.sort((a, b) => a.time - b.time), note: notes.join(" ") || null };
+}
+
+// ---- Liquidity-pool moves (plan 017) ----
+export type PricedLpMove = Omit<LpMove, "tokens"> & { signature: string; time: number; tokens: Leg[] };
+export const LP_TXS_PER_CALL = 50; // 100 took up to 55 s to read and price; one call must stay under Vercel's 60 s
+
+// One step of the year's adds and removes on the DEXes `lpMoveFromTx` knows, newest first, each token priced from
+// the 1-minute candle before it. Every transaction is read (signatures don't say which program ran). Start with
+// `before` undefined; follow `next` until null.
+export async function lpMovesPage(wallet: string, year: number, before?: string, now = Date.now() / 1000): Promise<{ moves: PricedLpMove[]; next: string | null }> {
+  const { start, end } = yearRange(year, now);
+  const sigs: Sig[] = await rpc("getSignaturesForAddress", [wallet, { limit: LP_TXS_PER_CALL, ...(before && { before }) }]);
+  const picked = sigs.filter((s) => !s.err && s.blockTime != null && s.blockTime >= start && s.blockTime <= end);
+  const moves: PricedLpMove[] = [];
+  for (let i = 0; i < picked.length; i += 20) {
+    const batch = picked.slice(i, i + 20);
+    const txs = await rpcBatch(batch.map((s) => ({ method: "getTransaction", params: [s.signature, { encoding: "jsonParsed", maxSupportedTransactionVersion: 1 }] })));
+    batch.forEach((s, j) => {
+      const m = lpMoveFromTx(txs[j], wallet);
+      if (m) moves.push({ ...m, signature: s.signature, time: txs[j].blockTime, tokens: m.tokens.map((t) => ({ ...t, priceUsd: null as number | null })) });
+    });
+  }
+  // A token CoinGecko doesn't know stays unpriced rather than failing the page.
+  for (const m of moves) m.tokens = await Promise.all(m.tokens.map((t) => priceLeg(t, m.time).catch((): Leg => t)));
+  const last = sigs.at(-1);
+  const more = sigs.length === LP_TXS_PER_CALL && last?.blockTime != null && last.blockTime >= start;
+  return { moves, next: more ? last.signature : null };
 }

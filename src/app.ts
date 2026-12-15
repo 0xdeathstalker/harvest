@@ -7,7 +7,7 @@ import { txStatus, getTransaction } from "./solana.ts";
 import { fillFromTx, priceAt, buildRecord, detectSwapMints } from "./record.ts";
 import { EVM_ADDRESS, isEvm, minuteCandlesBefore, PLATFORM, tokenSymbols, walletPnl } from "./coingecko.ts";
 import { currencies, usdRates, usdTo, RATE_SOURCE } from "./fx.ts";
-import { decodeCursor, encodeCursor, historyPage, transfersBetween, type Leg } from "./history.ts";
+import { decodeCursor, encodeCursor, historyPage, transfersBetween, lpMovesPage, type Leg } from "./history.ts";
 
 const BASE58_ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const COIN_ID = /^[a-z0-9-]{1,100}$/;
@@ -98,6 +98,19 @@ export async function handle(req: IncomingMessage, res: ServerResponse) {
       if (wallets.length < 2 || wallets.length > 5 || !wallets.every((w) => BASE58_ADDRESS.test(w))) return send(400, { error: "Give 2 to 5 Solana addresses" });
       if (!Number.isInteger(year) || year < 2020 || year > new Date().getUTCFullYear()) return send(400, { error: "Invalid year" });
       return send(200, await transfersBetween(wallets, year));
+    }
+
+    if (url.pathname === "/api/lp-moves") {
+      const wallet = q.get("wallet") ?? "";
+      const year = Number(q.get("year"));
+      if (!BASE58_ADDRESS.test(wallet)) return send(400, { error: "Invalid Solana address" });
+      if (!Number.isInteger(year) || year < 2020 || year > new Date().getUTCFullYear()) return send(400, { error: "Invalid year" });
+      const before = q.get("before") || undefined;
+      if (before && !/^[1-9A-HJ-NP-Za-km-z]{64,90}$/.test(before)) return send(400, { error: "Invalid cursor" });
+      const r = await lpMovesPage(wallet, year, before);
+      const symbols = await tokenSymbols(r.moves.flatMap((m) => m.tokens.map((t) => t.mint)));
+      const moves = r.moves.map((m) => ({ ...m, tokens: m.tokens.map((t) => ({ ...t, symbol: symbols.get(t.mint) ?? null })) }));
+      return send(200, { ...r, moves, attribution: "Data by Coingecko API" });
     }
 
     if (url.pathname === "/api/history") {

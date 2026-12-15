@@ -31,6 +31,7 @@ import { Steps } from "@/components/harvest/steps"
 import { SummaryStats } from "@/components/harvest/summary-stats"
 import { SwapHistory, useSwapHistory } from "@/components/harvest/swap-history"
 import { TaxReport } from "@/components/harvest/tax-report"
+import { LpMoves } from "@/components/harvest/lp-moves"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   api,
@@ -380,12 +381,19 @@ export default function App() {
                       history={history}
                     />
                   </TabsContent>
-                  <TabsContent value="tax">
+                  <TabsContent value="tax" className="flex flex-col gap-6">
                     <TaxReport
                       wallet={route.address}
                       history={history}
                       records={walletRecords}
                     />
+                    {!isEvmAddress(route.address) && (
+                      <LpMoves
+                        key={"lp-" + route.address}
+                        wallet={route.address}
+                        year={history.year}
+                      />
+                    )}
                   </TabsContent>
                 </Tabs>
               </>

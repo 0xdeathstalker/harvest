@@ -129,6 +129,15 @@ export type HistoryResponse = {
   currency: string
 }
 
+export type LpMove = {
+  signature: string
+  time: number
+  kind: "add" | "remove"
+  dex: string
+  share: { mint: string; amount: number }
+  tokens: (HistoryLeg & { symbol: string | null })[]
+}
+
 export type Move = {
   signature: string
   time: number
@@ -210,6 +219,10 @@ export const api = {
       `/api/fill?${qs({ signature, wallet, currency, ...(mints ?? {}) })}`
     ),
   fx: () => call<FxResponse>("/api/fx"),
+  lpMoves: (wallet: string, year: number, before: string | null) =>
+    call<{ moves: LpMove[]; next: string | null }>(
+      `/api/lp-moves?${qs({ wallet, year: String(year), before: before ?? "" })}`
+    ),
   transfers: (wallets: string[], year: number) =>
     call<{ moves: Move[]; note: string | null }>(
       `/api/transfers?${qs({ wallets: wallets.join(","), year: String(year) })}`
