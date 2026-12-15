@@ -6,6 +6,7 @@ import { quoteHarvest, buildSwapTx, amountFromPercent, PERCENTS, tokenMarket } f
 import { txStatus, getTransaction } from "./solana.ts";
 import { fillFromTx, priceAt, buildRecord, detectSwapMints } from "./record.ts";
 import { minuteCandlesBefore, walletPnl } from "./coingecko.ts";
+import { currencies, usdTo, RATE_SOURCE } from "./fx.ts";
 
 const BASE58_ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const COIN_ID = /^[a-z0-9-]{1,100}$/;
@@ -74,6 +75,19 @@ export async function handle(req: IncomingMessage, res: ServerResponse) {
       const wallet = q.get("wallet") ?? "";
       if (!BASE58_ADDRESS.test(wallet)) return send(400, { error: "Invalid Solana address" });
       return send(200, { ...(await findLosers(wallet)), attribution: "Data by Coingecko API" });
+    }
+
+    // No params: every fiat currency with its live rate per USD. With currency and ts: the rate at that time.
+    if (url.pathname === "/api/fx") {
+      const list = await currencies();
+      const currency = (q.get("currency") ?? "").toLowerCase();
+      if (!currency) return send(200, { currencies: list, source: RATE_SOURCE, attribution: "Data by Coingecko API" }, 300);
+      if (!list.some((c) => c.code === currency)) return send(400, { error: "Unsupported currency" });
+      const ts = Number(q.get("ts"));
+      if (!Number.isInteger(ts) || ts < 1_230_768_000 || ts > Date.now() / 1000 + 60) return send(400, { error: "Invalid ts (UTC seconds)" });
+      const rate = await usdTo(currency, ts);
+      if (!rate) return send(404, { error: "No rate within a day of that time" });
+      return send(200, { ...rate, attribution: "Data by Coingecko API" });
     }
 
     if (url.pathname === "/api/twins") {

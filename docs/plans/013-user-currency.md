@@ -1,6 +1,6 @@
 # 013 — Amounts in the user's currency
 
-- **Status:** draft
+- **Status:** in-progress
 - **Owner:** agent
 - **Priority:** 1 of 5 in the gap list (see the roadmap). Smallest change, no dependencies, and plans 014 and 015 need it.
 - **Why:** every amount in Harvest is in US dollars. Most people file taxes in their own currency, and a tax figure in the wrong currency has to be converted by hand, which is where mistakes creep in. The target description asks for "the user's currency".
@@ -20,11 +20,11 @@
 ## Phases
 
 ### Phase 1 — rates on the server
-- [ ] `src/fx.ts` (new): `usdTo(currency, unixTs)` returns the rate and its source time. It uses the closest `market_chart/range` point within an hour of the swap, falls back to that day's `/coins/bitcoin/history`, and returns null rather than guessing when neither exists.
-- [ ] A pure `crossRate(btcRates, from, to)` for the live rate, from `/exchange_rates`.
-- [ ] Cache: today's rates for a short time, past days indefinitely, through `cgGet`'s existing disk cache.
-- [ ] `GET /api/fx?currency=&ts=` in `src/app.ts`; validate the currency against the list `/exchange_rates` returns.
-- [ ] `test/fx.test.ts`: cross-rate maths, nearest-point choice, the null case, and a currency that isn't in the list.
+- [x] `src/fx.ts` (new): `usdTo(currency, unixTs)` returns the rate and its source time. It uses the closest `market_chart/range` point within an hour of the swap, falls back to that day's `/coins/bitcoin/history`, and returns null rather than guessing when neither exists.
+- [x] A pure `crossRate(btcRates, from, to)` for the live rate, from `/exchange_rates`.
+- [x] Cache: today's rates for a short time, past days indefinitely, through `cgGet`'s existing disk cache.
+- [x] `GET /api/fx?currency=&ts=` in `src/app.ts`; validate the currency against the list `/exchange_rates` returns.
+- [x] `test/fx.test.ts`: cross-rate maths, nearest-point choice, the null case, and a currency that isn't in the list.
 - **Done when:** `npm test` passes, and `/api/fx?currency=eur&ts=` for the user's real harvest (14 Dec 2026, 20:28 UTC) returns a rate with its source time.
 
 ### Phase 2 — display
@@ -53,3 +53,5 @@
 
 ## Log
 - 2026-12-15: drafted after a gap review against the target description. Exchange-rate endpoints checked live.
+- 2026-12-15: approved. `market_chart/range` gives 5-minute BTC points for recent dates and hourly ones back to at least March 2024, so a point within an hour almost always exists; the daily snapshot is only the fallback.
+- 2026-12-15: phase 1 done. `npm test` 24/24, typecheck clean. Live: `/api/fx?currency=eur&ts=<user harvest, 14 Dec 20:28:38 UTC>` gave 0.930753 from the 20:30 point (INR 92.149, GBP 0.778272); 30 Jun 2024 gave EUR 0.933228; unknown currency and bad ts return 400.

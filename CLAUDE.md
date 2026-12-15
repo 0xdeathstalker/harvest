@@ -135,6 +135,7 @@ Node 22.18+ runs `.ts` directly (type stripping). Use only erasable TS syntax (n
   - `POST /api/swap-tx`
   - `GET /api/tx-status?signature=`
   - `GET /api/fill?signature=&wallet=[&inMint=&outMint=]`: harvest record from the confirmed tx
+  - `GET /api/fx[?currency=&ts=]`: fiat currencies with live rates per USD, or the USD rate at a past time (`src/fx.ts`, BTC-implied)
 - `web/src/lib/`:
   - `api.ts`: typed API client plus confirmation and record polling
   - `format.ts`: money, price and amount formatting
