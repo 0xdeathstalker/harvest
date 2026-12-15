@@ -5,7 +5,7 @@ import { findLosers, findTwins } from "./harvest.ts";
 import { quoteHarvest, buildSwapTx, amountFromPercent, PERCENTS, tokenMarket } from "./swap.ts";
 import { txStatus, getTransaction } from "./solana.ts";
 import { fillFromTx, priceAt, buildRecord, detectSwapMints } from "./record.ts";
-import { isEvm, minuteCandlesBefore, tokenSymbols, walletPnl } from "./coingecko.ts";
+import { EVM_ADDRESS, isEvm, minuteCandlesBefore, PLATFORM, tokenSymbols, walletPnl } from "./coingecko.ts";
 import { currencies, usdRates, usdTo, RATE_SOURCE } from "./fx.ts";
 import { decodeCursor, encodeCursor, historyPage, transfersBetween, type Leg } from "./history.ts";
 
@@ -133,10 +133,12 @@ export async function handle(req: IncomingMessage, res: ServerResponse) {
     if (url.pathname === "/api/twins") {
       const mint = q.get("mint") ?? "";
       const coinId = q.get("coinId") || null;
-      if (!BASE58_ADDRESS.test(mint)) return send(400, { error: "Invalid mint" });
+      const network = q.get("network") || "solana";
+      if (!(network in PLATFORM)) return send(400, { error: "Unsupported network" });
+      if (!(network === "solana" ? BASE58_ADDRESS.test(mint) : EVM_ADDRESS.test(mint))) return send(400, { error: "Invalid mint" });
       if (coinId && !COIN_ID.test(coinId)) return send(400, { error: "Invalid coin id" });
       // The same for every visitor, and built from prices already cached for an hour.
-      return send(200, { ...(await findTwins({ mint, coinId })), attribution: "Data by Coingecko API" }, 3600);
+      return send(200, { ...(await findTwins({ mint, coinId, network })), attribution: "Data by Coingecko API" }, 3600);
     }
 
     if (url.pathname === "/api/quote") {

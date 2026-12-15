@@ -60,13 +60,16 @@ type TwinState =
   | { status: "error"; error: string }
   | { status: "done"; data: TwinsResponse }
 
+// network: the loser's chain. Swaps are built with Jupiter, which is Solana-only; EVM harvesting needs its own plan (016 phase 4).
 function TwinCard({
   twin,
   primary,
+  network,
   onHarvest,
 }: {
   twin: Twin
   primary: boolean
+  network: string
   onHarvest: () => void
 }) {
   return (
@@ -99,14 +102,20 @@ function TwinCard({
         </span>
       </CardContent>
       <CardFooter>
-        <Button
-          className="w-full"
-          variant={primary ? "default" : "outline"}
-          onClick={onHarvest}
-        >
-          Harvest into {twin.coinId}
-          <ArrowRightIcon data-icon="inline-end" />
-        </Button>
+        {network === "solana" ? (
+          <Button
+            className="w-full"
+            variant={primary ? "default" : "outline"}
+            onClick={onHarvest}
+          >
+            Harvest into {twin.coinId}
+            <ArrowRightIcon data-icon="inline-end" />
+          </Button>
+        ) : (
+          <Button className="w-full" variant="outline" disabled>
+            Harvesting on {networkName(network)} comes later
+          </Button>
+        )}
       </CardFooter>
     </Card>
   )
@@ -188,6 +197,7 @@ function TwinPanel({
                 key={t.mint}
                 twin={t}
                 primary={i === 0}
+                network={loser.network}
                 onHarvest={() => onHarvest(t)}
               />
             ))}
@@ -228,7 +238,7 @@ export function LoserTable({
     const k = keyOf(l)
     setTwins((s) => ({ ...s, [k]: { status: "loading" } }))
     api
-      .twins(l.mint, l.coinId)
+      .twins(l.mint, l.coinId, l.network)
       .then((data) =>
         setTwins((s) => ({ ...s, [k]: { status: "done", data } }))
       )
@@ -361,27 +371,21 @@ export function LoserTable({
                       </div>
                     </TableCell>
                     <TableCell className="pr-5 text-right">
-                      {l.network !== "solana" ? (
-                        <span className="text-xs text-muted-foreground">
-                          Twins: Solana only, for now
+                      <Button
+                        variant={isOpen ? "secondary" : "ghost"}
+                        size="sm"
+                        onClick={() => toggle(l)}
+                        aria-expanded={isOpen}
+                      >
+                        <span className="sr-only sm:not-sr-only">
+                          {isOpen ? "Hide twins" : "Find twin"}
                         </span>
-                      ) : (
-                        <Button
-                          variant={isOpen ? "secondary" : "ghost"}
-                          size="sm"
-                          onClick={() => toggle(l)}
-                          aria-expanded={isOpen}
-                        >
-                          <span className="sr-only sm:not-sr-only">
-                            {isOpen ? "Hide twins" : "Find twin"}
-                          </span>
-                          {isOpen ? (
-                            <ChevronUpIcon data-icon="inline-end" />
-                          ) : (
-                            <ChevronDownIcon data-icon="inline-end" />
-                          )}
-                        </Button>
-                      )}
+                        {isOpen ? (
+                          <ChevronUpIcon data-icon="inline-end" />
+                        ) : (
+                          <ChevronDownIcon data-icon="inline-end" />
+                        )}
+                      </Button>
                     </TableCell>
                   </TableRow>
                   {isOpen && (

@@ -30,8 +30,8 @@
 - **Done when:** the EVM test wallet shows losers per chain, and the totals match CoinGecko PnL for tokens without transfers.
 
 ### Phase 2 — twins per chain
-- [ ] `findTwins` takes a network: category members are mapped to that chain's addresses; pools and candles come from that network.
-- [ ] Twins must be on the same chain as the loser, since bridging is out of scope.
+- [x] `findTwins` takes a network: category members are mapped to that chain's addresses; pools and candles come from that network.
+- [x] Twins must be on the same chain as the loser, since bridging is out of scope. `/api/twins` takes `network` (validated against the list; the address format is checked per chain). On an EVM chain the twin card's button reads "Harvesting on {chain} comes later" and is disabled, because Jupiter is Solana-only (phase 4).
 - **Done when:** an Ethereum loser gets Ethereum twins with a correlation and traders figure, like Solana ones.
 
 ### Phase 3 — EVM swaps in history and report
@@ -53,3 +53,9 @@
 - 2026-12-15: the user asked for the plans to be executed in order; chains defaulted to the 7 EVM networks named above (owner: user can trim the list).
 - 2026-12-15: phase 1 done. `npm test` 47/47 (a token is matched on its own network; EVM case; an EVM route). Live, `0xd8dA…6045`: 2 losers, WETH on Base (−$293.09) and on Optimism (−$61.33). The average buy matches CoinGecko's PnL exactly (2,412.95 and 3,125.12), and so does the loss per unit (−$1,044.07 vs −$1,044.05). CoinGecko's own unrealised figure applies it to the net traded 28.2 WETH, but the wallet holds 0.28, the plan 007 difference. Pages one after another took 70 s for this wallet; four at a time with the 500-holding cap, 9.5 s. The Solana wallets are unchanged, except that `FYJh…` now shows 20 losers because pages past the first are read. In the browser, the address pasted on the landing page opens `/w/0x…` with chain badges, at 1280px and 390px.
 - 2026-12-15: drafted. EVM PnL and balances, the mixed-network error and the network count checked live.
+- 2026-12-15: phase 2 done. Live `/api/twins`:
+  - PEPE on Ethereum: categories The Boy's Club and Frog-Themed; twin peipeicoin-vip (Ethereum address), r = 0.45 over 30 days, 56 traders.
+  - WETH on Base: cbETH and weETH (both Base addresses), r = 1.00, plus cbBTC, r = 0.89.
+  - MEW on Solana: unchanged (popcat r = 0.93 and others).
+  - A bad address and an unknown network are refused.
+  - In the browser, the Base WETH loser of `0xd8dA…` opens its twins with disabled harvest buttons.

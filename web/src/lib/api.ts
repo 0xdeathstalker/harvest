@@ -178,8 +178,10 @@ const qs = (params: Record<string, string>) =>
 export const api = {
   losers: (wallet: string) =>
     call<LosersResponse>(`/api/losers?${qs({ wallet })}`),
-  twins: (mint: string, coinId: string | null) =>
-    call<TwinsResponse>(`/api/twins?${qs({ mint, coinId: coinId ?? "" })}`),
+  twins: (mint: string, coinId: string | null, network = "solana") =>
+    call<TwinsResponse>(
+      `/api/twins?${qs({ mint, coinId: coinId ?? "", network })}`
+    ),
   quote: (
     inputMint: string,
     outputMint: string,

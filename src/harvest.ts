@@ -1,5 +1,5 @@
 import {
-  walletBalances, walletPnl, stablecoinIds, addressById, solanaMintById, coinCategories, categoryIndex, categoryCoins, topPool,
+  walletBalances, walletPnl, stablecoinIds, addressById, coinCategories, categoryIndex, categoryCoins, topPool,
   dailyCloses, tokenKey, type Holding, type TokenPnl,
 } from "./coingecko.ts";
 
@@ -98,11 +98,13 @@ export type Twin = { coinId: string; mint: string; correlation: number; days: nu
 
 // Candidate twins: top coins of the loser's 2 most specific CoinGecko categories that trade on Solana.
 // Ranked by return correlation with the loser over the last ~30 days.
-export async function findTwins(loser: { mint: string; coinId: string | null }, limit = 3) {
+// Twins are on the loser's own chain (plan 016): bridging is out of scope, so a twin elsewhere couldn't be bought in one step.
+export async function findTwins(loser: { mint: string; coinId: string | null; network?: string }, limit = 3) {
+  const network = loser.network ?? "solana";
   if (!loser.coinId) return { categories: [], twins: [] as Twin[], note: "Token has no CoinGecko coin id, so no category to match." };
 
   const [cats, index, mints, stables, loserCloses] = await Promise.all([
-    coinCategories(loser.coinId), categoryIndex(), solanaMintById(), stablecoinIds(), dailyCloses(loser.mint),
+    coinCategories(loser.coinId), categoryIndex(), addressById(network), stablecoinIds(), dailyCloses(loser.mint, 31, network),
   ]);
   // ponytail: "most specific" = smallest category market cap; may pick a niche theme over a better peer group.
   const picked = cats
@@ -117,10 +119,10 @@ export async function findTwins(loser: { mint: string; coinId: string | null }, 
 
   const measure = async (id: string): Promise<Twin | null> => {
     const mint = mints.get(id);
-    if (!mint || stables.has(id) || mint === loser.mint) return null;
-    const corr = returnCorrelation(loserCloses, await dailyCloses(mint));
+    if (!mint || stables.has(id) || mint.toLowerCase() === loser.mint.toLowerCase()) return null;
+    const corr = returnCorrelation(loserCloses, await dailyCloses(mint, 31, network));
     if (!corr) return null;
-    const pool = (await topPool(mint))!;
+    const pool = (await topPool(mint, network))!;
     // ponytail: unique-trader count as the liquidity bar; swap price impact check comes with the Jupiter quote.
     if (pool.traders24h < MIN_TWIN_TRADERS_24H) return null;
     return { coinId: id, mint, correlation: corr.r, days: corr.n, pool: pool.address, poolTraders24h: pool.traders24h };

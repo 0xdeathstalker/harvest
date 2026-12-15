@@ -157,8 +157,8 @@ export type Pool = { address: string; traders24h: number; reserveUsd: number; cr
 
 // Most-traded pool for a token. Ranked by unique traders, never reserve_in_usd:
 // fake pools report $1B+ reserves with no trades (verified 12 Dec).
-export async function topPool(mint: string): Promise<Pool | null> {
-  const json = await cgGet(`/onchain/networks/solana/tokens/${mint}/pools?page=1`, HOUR);
+export async function topPool(mint: string, network = "solana"): Promise<Pool | null> {
+  const json = await cgGet(`/onchain/networks/${network}/tokens/${mint}/pools?page=1`, HOUR);
   const pools: Pool[] = (json.data ?? []).map((p: any) => {
     const tx = p.attributes.transactions?.h24 ?? {};
     return {
@@ -172,11 +172,11 @@ export async function topPool(mint: string): Promise<Pool | null> {
 }
 
 // Daily [timestamp, close] for `mint` on its top pool, oldest first. Days without trades are absent.
-export async function dailyCloses(mint: string, days = 31): Promise<[number, number][]> {
-  const pool = await topPool(mint);
+export async function dailyCloses(mint: string, days = 31, network = "solana"): Promise<[number, number][]> {
+  const pool = await topPool(mint, network);
   if (!pool) return [];
   const json = await cgGet(
-    `/onchain/networks/solana/pools/${pool.address}/ohlcv/day?limit=${days}&token=${mint}&currency=usd`,
+    `/onchain/networks/${network}/pools/${pool.address}/ohlcv/day?limit=${days}&token=${mint}&currency=usd`,
     HOUR,
   );
   const list: number[][] = json.data?.attributes?.ohlcv_list ?? [];
