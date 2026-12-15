@@ -40,7 +40,7 @@
 - **Done when:** an EVM wallet's history and report load with chain-tagged swaps and FIFO lots. (Changed from "a Solana and an EVM wallet in one report", for the reason above.)
 
 ### Phase 4 — harvesting on EVM (separate plan before code)
-- [ ] Write a separate plan: the aggregator (quote, build, simulate), an EVM wallet connection, gas handling, and token approvals, which Solana doesn't need. These add dependencies, which CLAUDE.md treats as a large change.
+- [x] Write a separate plan (`018-harvest-on-evm.md`, draft): the aggregator (quote, build, simulate), an EVM wallet connection, gas handling, and token approvals, which Solana doesn't need. These add dependencies, which CLAUDE.md treats as a large change.
 - [ ] Same guardrails as Solana: quote first, price impact and token safety checks, the user signs in their own wallet, the server never holds a key.
 - **Done when:** the separate plan is approved.
 
@@ -64,3 +64,4 @@
   - `0xaeb5…94cf5`: 2,084 Base swaps in 15 calls (49 s); none without a price.
   - In the browser, the Tax report tab for `0x757a…` builds: 1 WETH disposal, proceeds $30.99, unknown cost (bought before 2026), Form 8949 and the detailed CSV offered, no other-wallets form.
   - ponytail: networks are read one after another; read them in parallel if EVM histories feel slow.
+- 2026-12-15: phase 4's plan written as 018 (draft); waiting on the user's approval. Phases 1–3 done.

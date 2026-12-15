@@ -31,6 +31,7 @@ Every large change gets a plan here before code is written. That covers new feat
 | 015 | [Tax-year gains report](015-tax-year-gains-report.md) | in-progress | gap 3 |
 | 016 | [Other chains](016-other-chains.md) | in-progress | gap 4 |
 | 017 | [Liquidity-pool moves](017-lp-moves.md) | done | gap 5 |
+| 018 | [Harvesting on EVM chains](018-harvest-on-evm.md) | draft | 016 phase 4 |
 
 ### Gaps against the target description (plans 013–017)
 
