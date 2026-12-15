@@ -1,6 +1,6 @@
 # 014 — Price every swap in the wallet's history
 
-- **Status:** in-progress
+- **Status:** done
 - **Owner:** agent
 - **Priority:** 2 of 5. It's the foundation for the gains report (015), and most of its parts already exist.
 - **Why:** today Harvest prices only the swaps it makes, plus any the user adds one at a time by signature. A tax report needs every swap in the tax year: each one is a disposal of one token and an acquisition of another.
@@ -57,9 +57,10 @@
 - **Done when:** the user's wallet shows its swaps (two; its third transaction is the funding transfer), and the CSV has correct numbers, the same number of columns on every row and no cells a spreadsheet would run as a formula.
 
 ### Phase 5 — checks
-- [ ] Spot-check 20 random swaps from a large wallet against Solscan by hand, and record the results here.
-- [ ] `docs/project-context.md`: the wallet trades facts above.
+- [x] Spot-check 20 random swaps from a large wallet against the chain, and record the results here. **Changed:** against the RPC's reading of each transaction, not Solscan in a browser; both read the same chain data.
+- [x] `docs/project-context.md`: the wallet trades and RPC facts. README and CLAUDE.md describe the history.
 - **Done when:** the spot-check finds no amount or time differences, and price differences are explained.
+- [x] **Found and fixed while checking:** phase 2's tip rule read a token sold for SOL, with 0.000082 USDC of route dust left over, as a sale *for the dust*. That's wrong, and `/api/fill` uses the same function. A tip is now only SOL paid, up to 0.01 SOL. SOL received, or a larger payment, is a real leg, and dust beside it makes the transaction "not a swap" (tested).
 
 ## Risks / open questions
 - CoinGecko's trade history length isn't documented. It might grow over time, or be a fixed window. Phase 2 should measure it, not assume it.
@@ -81,3 +82,7 @@
   - User's wallet in EUR at 1440px: 2 swaps in 10.9 s, WIF → PENGU at €0.03 and SOL → WIF at €0.13, both priced from CoinGecko trades at the hourly rate 0.930819. The CSV has 2 rows and the same values.
   - `RXAL…eTwa` in USD at 390px: 80 swaps, 2 without a price and 42 other transactions, in 28–40 s. Same counts as the server-side run in phase 3. CSV: 123 rows, all with 19 columns, none starting with a formula character. The page is 390px wide once the controls moved under the header and dates drop the year on phones.
   - The funding transfer of the user's wallet isn't in "other transactions": transfers are only listed for the RPC's range. CoinGecko's trade list has no transfers in it.
+- 2026-12-15: phase 5 done. 20 random CoinGecko swaps from `FYJh…jVq8` (12 Dec 2026, 01:07–07:26 UTC) against the RPC: block time 20/20; sides and token amounts 19/20. The one difference was the dust bug above, now fixed. CoinGecko's trade price against the 1-minute candle before the swap (the price used for older swaps), on the sold side: median difference 0.14%, largest 0.91%. That's the price movement inside the minute, and the reason the CSV names each price's source. After the fix, 40 random swaps: 35 read as the same tokens, 5 as "not a swap" (route dust, so in the CSV's other transactions, not guessed), 0 as different tokens. `RXAL…eTwa` is unchanged at 80 swaps and 42 others. `npm test` 33/33. Plan done.
+- Known limits:
+  - Swaps with route dust read from the RPC (before CoinGecko's history begins) are listed as other transactions: about 1 in 8 for a bot wallet. Ranking legs by value, as `joinTradeRows` does, would recover them once prices are fetched before detection.
+  - Native SOL as a position (plan 008 phase 3) is still open.

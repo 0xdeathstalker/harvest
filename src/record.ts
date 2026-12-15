@@ -1,5 +1,6 @@
 export const WSOL = "So11111111111111111111111111111111111111112";
 const MAX_PRICE_AGE_SEC = 3600;
+const MAX_TIP_SOL = 0.01; // largest SOL payment beside a token-for-token swap still read as a tip
 
 // Pure: net balance change per mint for `wallet` in one parsed transaction (UI units).
 // Native SOL is merged into WSOL; the network fee and token-account deposits are excluded,
@@ -35,11 +36,14 @@ const tokenRound = (x: number) => Number(x.toFixed(9));
 export function detectSwapMints(tx: any, wallet: string): { inMint: string; outMint: string } | null {
   if (tx.meta?.err) return null;
   const moved = [...balanceDeltas(tx, wallet)].filter(([m, d]) => Math.abs(d) > (m === WSOL ? 1e-6 : 0));
-  // One token out and one token in: that's the swap, and any SOL change beside it is a tip or fee
-  // (bots and fast routes tip a few thousand lamports on top of the network fee).
+  // One token out and one token in, with a little SOL paid beside them: that's the swap, and the SOL is a
+  // tip (bots and fast routes tip a few thousand lamports on top of the network fee). SOL received, or
+  // more than MAX_TIP_SOL paid, is a real leg: then token dust beside it makes the swap ambiguous (below).
+  // ponytail: fixed tip ceiling; a tip above it reads as "not a swap", never as a wrong swap.
   const tokens = moved.filter(([m]) => m !== WSOL);
   const tOut = tokens.filter(([, d]) => d < 0), tIn = tokens.filter(([, d]) => d > 0);
-  if (tOut.length === 1 && tIn.length === 1) return { inMint: tOut[0][0], outMint: tIn[0][0] };
+  const sol = moved.find(([m]) => m === WSOL)?.[1] ?? 0;
+  if (tOut.length === 1 && tIn.length === 1 && sol <= 0 && sol >= -MAX_TIP_SOL) return { inMint: tOut[0][0], outMint: tIn[0][0] };
   const out = moved.filter(([, d]) => d < 0);
   const inn = moved.filter(([, d]) => d > 0);
   return out.length === 1 && inn.length === 1 ? { inMint: out[0][0], outMint: inn[0][0] } : null;

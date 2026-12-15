@@ -128,3 +128,21 @@ test("detectSwapMints: token for token with a small SOL tip is still a swap; the
   const f = fillFromTx(t, W, PNUT, USDC);
   assert.deepEqual([f.inAmount, f.outAmount], [202.864768, 5.700153]);
 });
+
+// Shape of a real mainnet swap (YxnLCqdF…, 12 Dec 2026): a token sold for 0.0608 SOL, with 0.000082 USDC of route dust left behind.
+test("detectSwapMints: SOL received is a real leg, never a tip; dust beside it makes the swap ambiguous", () => {
+  const USDC = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+  const t = tx({
+    preBalances: [1_000_000_000], postBalances: [1_000_000_000 - 5_000 + 60_827_191],
+    preTokenBalances: [bal(1, PNUT, "26.87283105"), bal(2, USDC, "1")],
+    postTokenBalances: [bal(1, PNUT, "0"), bal(2, USDC, "1.000082")],
+  });
+  assert.equal(detectSwapMints(t, W), null); // not "PNUT for 0.000082 USDC"
+  // A tip is small: SOL paid beyond 0.01 is a real leg, so the same shape with SOL spent isn't read as token for token either.
+  const big = tx({
+    preBalances: [1_000_000_000], postBalances: [1_000_000_000 - 5_000 - 50_000_000],
+    preTokenBalances: [bal(1, PNUT, "10"), bal(2, USDC, "1")],
+    postTokenBalances: [bal(1, PNUT, "0"), bal(2, USDC, "9")],
+  });
+  assert.equal(detectSwapMints(big, W), null);
+});

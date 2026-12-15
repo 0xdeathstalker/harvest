@@ -124,7 +124,9 @@ Node 22.18+ runs `.ts` directly (type stripping). Use only erasable TS syntax (n
   - `swapRequestBody` (pure; sells WSOL from the wrapped balance)
   - `quoteHarvest`
   - `buildSwapTx` (Jupiter lite API; never signs)
-- `src/solana.ts`: minimal RPC, `txStatus`, `getTransaction`
+- `src/solana.ts`: minimal RPC, `rpcBatch` (backs off on 429), `txStatus`, `getTransaction` (reads version 1 transactions)
+- `src/history.ts`: a wallet's swaps for a tax year (plan 014). `joinTradeRows`, `swapFromTx`, `pickSignatures`, `decodeCursor` are pure; `coingeckoPage` (recent, CoinGecko wallet trades) and `rpcPage` (older, RPC plus 1-minute candles) do one bounded step each; `historyPage` picks the stage
+- `src/fx.ts`: `usdTo` (one time) and `usdRates` (many) from BTC-implied rates
 - `src/record.ts` (all pure): `balanceDeltas`, `detectSwapMints`, `fillFromTx`, `priceAt`, `buildRecord`
 - `src/server.ts`: local server, only the port and `listen`
 - `api/index.ts`: the same handler as a Vercel function; `vercel.json` has the build, rewrites and time limit
@@ -136,13 +138,16 @@ Node 22.18+ runs `.ts` directly (type stripping). Use only erasable TS syntax (n
   - `GET /api/tx-status?signature=`
   - `GET /api/fill?signature=&wallet=[&inMint=&outMint=]`: harvest record from the confirmed tx
   - `GET /api/fx[?currency=&ts=]`: fiat currencies with live rates per USD, or the USD rate at a past time (`src/fx.ts`, BTC-implied)
+  - `GET /api/history?wallet=&year=&currency=[&cursor=]`: one step of the swap history; follow `next` until null
 - `web/src/lib/`:
   - `api.ts`: typed API client plus confirmation and record polling
   - `format.ts`: money, price and amount formatting
   - `csv.ts`: CSV serializer, also tested from `test/record.test.ts`
+  - `history.ts`: CSV rows for the swap history, tested from `test/history.test.ts`
+  - `currency.tsx`: display currency (`useCurrency`, `useMoney`)
   - `route.ts`: `/` and `/w/<address>` over the History API (no router library). `parseRoute` is pure and tested from `test/route.test.ts`; the harvest drawer is history state on the wallet page; `holdPage` blocks Back and tab close during a swap
 - `web/src/components/harvest/`: screens
-  - `connect-hero`, `summary-stats`, `loser-table` (with twins)
+  - `connect-hero`, `summary-stats`, `loser-table` (with twins), `swap-history` (its own tab)
   - `harvest-sheet` (quote, guardrails, signing)
   - `harvest-log`, `wallet-button`, `app-header`, `steps`
 - `web/src/components/ui/`: shadcn components. Edit their variants, not their call sites, for styling.

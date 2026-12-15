@@ -63,6 +63,7 @@ Any Node 22 host also works: `npm run build`, then `npm start`.
   - value received vs CoinGecko market value
   - the twin's mint and freeze authority and honeypot flag, from CoinGecko token info
 - Confirmation is polled over Solana RPC (`getSignatureStatuses`), with a Solscan link.
+- **Swap history:** the Swap history tab lists every swap the wallet made in the tax year, with both sides priced at the time of the swap and converted to your currency. Swaps since CoinGecko's wallet-trade history begins (17 Nov 2026) come from `GET /onchain/networks/solana/wallets/{address}/trades` at CoinGecko's own trade prices, with routed hops joined into one swap. Older ones are read from Solana RPC (`getSignaturesForAddress`, `getTransaction`) the same way as harvest records, and priced from the 1-minute candle before each swap. Anything that isn't a one-token-for-another swap is listed in the CSV as another transaction, never guessed. Wallets that trade like bots stop at a cap, with a note saying where.
 - **Harvest record:** after confirmation the server reads the transaction from Solana RPC (`getTransaction`) and takes the amounts actually swapped from the wallet's balance changes, not the quote. Past swaps can be added by signature. The log downloads as a CSV.
 
 ## Screenshots
