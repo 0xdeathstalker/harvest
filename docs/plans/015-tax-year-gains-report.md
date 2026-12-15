@@ -28,10 +28,11 @@
 - **Done when:** lots for the user's wallet match its real history (one WIF buy, one partial sell, one PENGU acquisition).
 
 ### Phase 2 — matching methods
-- [ ] Pure matchers: FIFO, and average cost. Each returns, per disposal, the lots used, the cost and the holding period.
-- [ ] Property tests: total matched quantity equals the quantity sold; costs never go negative; average cost equals CoinGecko's average buy price for a wallet with no transfers (cross-check with plan 008's figures).
-- [ ] Jurisdiction profiles as data (method, fee treatment, long-term threshold, "losses can offset gains": yes or no). Start with one, checked against official guidance, and write the source into the profile.
+- [x] Pure matchers: FIFO, and average cost (`fifo`, `averageCost` in `web/src/lib/lots.ts`). They return one row per disposal and lot, like a line of Form 8949. Each returns, per disposal, the lots used, the cost and the holding period.
+- [x] Property tests (in `test/lots.test.ts`; the CoinGecko cross-check is run live, see the log): total matched quantity equals the quantity sold; costs never go negative; average cost equals CoinGecko's average buy price for a wallet with no transfers (cross-check with plan 008's figures).
+- [x] Jurisdiction profiles as data (`PROFILES`). The user chose the **United States** first. The profile was checked against IRS virtual currency FAQ Q6, Q16, Q21 and Q41 and Topic 409 on 2026-12-15: FIFO without specific identification, long-term when held more than one year from the day after acquisition, cost in USD at market value, the $3,000 loss limit. The FAQ says it covers transactions before 2025; since 2025, basis is tracked per wallet, so FIFO inside one wallet is the reading used. Report in USD only. (method, fee treatment, long-term threshold, "losses can offset gains": yes or no). Start with one, checked against official guidance, and write the source into the profile.
 - **Done when:** for `FYJh…jVq8`, average-cost realised PnL matches CoinGecko's for tokens without transfers, to the cent, and FIFO differs only where the order of purchases matters.
+- **Changed:** checked on `RXAL…eTwa` instead. Its whole history is in 2026, so the year's swaps are all its buys. `FYJh…jVq8` stops at 014's bot cap. "To the cent" can't hold for swaps from before 17 Nov 2026: they're priced from the 1-minute candle before the swap, not the trade price. The check became: amounts match, prices agree within what the candles explain.
 
 ### Phase 3 — report screen and exports
 - [ ] "Tax report" tab: year, method, currency; totals for gains, losses, net, short and long term; a table of disposals; a list of open issues (unknown costs, unpriced swaps, anomalous trades) that must be resolved first.
@@ -61,3 +62,8 @@
 ## Log
 - 2026-12-15: drafted after a gap review against the target description.
 - 2026-12-15: phase 1 done. `npm test` 35/35. The user's wallet, live: dispose 0.0025 SOL and acquire 1.308692 WIF at $0.1424; dispose 0.327173 WIF and acquire 11.567132 PENGU at $0.0354. That's the WIF buy, the partial sell and the PENGU acquisition. The SOL came by transfer, so it gets an unknown cost in phase 2.
+- 2026-12-15: phase 2 done. `npm test` 39/39 (holding period at exactly one year and one day after, FIFO with partial lots and a shortfall, matched quantity = quantity sold, no negative cost, average cost). `RXAL…eTwa` live, average buy price from the year's swaps vs CoinGecko's PnL:
+  - Amount bought identical for HIGGS, STONK, AI and FIRECAT; MEW within 0.01%.
+  - Price: STONK 0.00%, MEW −0.07%, FIRECAT −0.32%, HIGGS +0.86%, AI +3.56%. AI was bought before 17 Nov, so it's priced from candles.
+  - SOL and USDT differ because CoinGecko counts routing hops (see 014).
+  - Net for the year: FIFO −$404.67, average cost −$404.35. Gains and losses split differently ($289.66 / −$694.33 vs $199.53 / −$603.88), which is where the order of purchases matters. 26 rows have an unknown cost: tokens that came in by transfer.

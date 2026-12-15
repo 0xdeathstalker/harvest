@@ -30,3 +30,129 @@ export function taxEvents(swaps: HistorySwap[]): TaxEvent[] {
   }
   return out
 }
+
+// One row per disposal and lot it was matched to, like a line of IRS Form 8949. lot = null: an unknown-cost
+// lot, bought before the year or received by transfer (014 doesn't read transfer amounts). Its cost is
+// unknown, never zero, and the report lists it as an open issue.
+export type GainRow = {
+  signature: string
+  time: number
+  mint: string
+  symbol: string | null
+  amount: number
+  proceeds: number | null
+  lot: { signature: string; time: number } | null
+  cost: number | null
+  gain: number | null
+  term: "short" | "long" | "unknown"
+}
+
+type Lot = { amount: number; value: number | null; time: number; signature: string }
+const EPS = 1e-9 // amounts are floats from decimals; leftovers smaller than this share of a lot are rounding
+
+// More than one year, counting from the day after acquisition (IRS FAQ Q6): sold after the anniversary date.
+// ponytail: UTC calendar dates, not the taxpayer's time zone; a lot bought on 29 Feb has its anniversary on 1 Mar.
+export function isLongTerm(acquired: number, disposed: number): boolean {
+  const a = new Date(acquired * 1000)
+  const anniversary = Date.UTC(a.getUTCFullYear() + 1, a.getUTCMonth(), a.getUTCDate())
+  const d = new Date(disposed * 1000)
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) > anniversary
+}
+
+const share = (v: number | null, part: number, whole: number) => (v == null ? null : (v * part) / whole)
+
+function row(e: TaxEvent, amount: number, lot: Lot | null, cost: number | null): GainRow {
+  const proceeds = share(e.value, amount, e.amount)
+  return {
+    signature: e.signature, time: e.time, mint: e.mint, symbol: e.symbol, amount, proceeds,
+    lot: lot && { signature: lot.signature, time: lot.time },
+    cost: lot ? cost : null,
+    gain: proceeds == null || !lot || cost == null ? null : proceeds - cost,
+    term: lot ? (isLongTerm(lot.time, e.time) ? "long" : "short") : "unknown",
+  }
+}
+
+// Pure: first in, first out within the wallet (IRS FAQ Q41, without specific identification).
+export function fifo(events: TaxEvent[]): GainRow[] {
+  const lots = new Map<string, Lot[]>()
+  const out: GainRow[] = []
+  for (const e of events) {
+    const q = lots.get(e.mint) ?? lots.set(e.mint, []).get(e.mint)!
+    if (e.kind === "acquire") {
+      q.push({ amount: e.amount, value: e.value, time: e.time, signature: e.signature })
+      continue
+    }
+    let left = e.amount
+    while (left > e.amount * EPS && q.length) {
+      const lot = q[0], take = Math.min(left, lot.amount)
+      out.push(row(e, take, lot, share(lot.value, take, lot.amount)))
+      lot.value = share(lot.value, lot.amount - take, lot.amount)
+      lot.amount -= take
+      left -= take
+      if (lot.amount <= take * EPS) q.shift()
+    }
+    if (left > e.amount * EPS) out.push(row(e, left, null, null))
+  }
+  return out
+}
+
+// Pure: average cost of the units acquired in the year (the cross-check against CoinGecko's average buy).
+// Not a US method for crypto: the US profile uses fifo. Holding period isn't defined for a pool: "unknown".
+export function averageCost(events: TaxEvent[]): GainRow[] {
+  const pool = new Map<string, { amount: number; value: number | null }>()
+  const out: GainRow[] = []
+  for (const e of events) {
+    const p = pool.get(e.mint) ?? pool.set(e.mint, { amount: 0, value: 0 }).get(e.mint)!
+    if (e.kind === "acquire") {
+      p.value = p.value == null || e.value == null ? null : p.value + e.value
+      p.amount += e.amount
+      continue
+    }
+    const take = Math.min(e.amount, p.amount)
+    if (take > e.amount * EPS) {
+      const cost = share(p.value, take, p.amount)
+      const r = row(e, take, { amount: take, value: cost, time: e.time, signature: "pool" }, cost)
+      out.push({ ...r, lot: null, term: "unknown" })
+      p.value = share(p.value, p.amount - take, p.amount)
+      p.amount -= take
+    }
+    if (e.amount - take > e.amount * EPS) out.push(row(e, e.amount - take, null, null))
+  }
+  return out
+}
+
+// Country profiles as data. Each one is checked against official guidance; its sources travel with every export.
+export const PROFILES = {
+  us: {
+    id: "us",
+    country: "United States",
+    currency: "usd", // basis is "the fair market value … in U.S. dollars" (FAQ Q21)
+    method: "FIFO",
+    match: fifo,
+    longTerm: "held more than one year, counting from the day after acquisition",
+    losses:
+      "Losses offset gains. A net loss reduces other income by up to $3,000 a year ($1,500 if married filing separately); the rest carries forward.",
+    fees: "Network fees are not included.",
+    sources: [
+      "IRS virtual currency FAQ Q6, Q16, Q21, Q41: irs.gov/individuals/international-taxpayers/frequently-asked-questions-on-virtual-currency-transactions",
+      "IRS Topic 409: irs.gov/taxtopics/tc409",
+    ],
+    checked: "2026-12-15",
+  },
+} as const
+export type Profile = (typeof PROFILES)[keyof typeof PROFILES]
+
+export type Totals = { short: number; long: number; net: number; gains: number; losses: number; unknown: number }
+// Pure: totals over the rows with a known gain; `unknown` counts rows that need the user (no cost or no price).
+export function totals(rows: GainRow[]): Totals {
+  const t: Totals = { short: 0, long: 0, net: 0, gains: 0, losses: 0, unknown: 0 }
+  for (const r of rows) {
+    if (r.gain == null) { t.unknown++; continue }
+    if (r.term === "long") t.long += r.gain
+    else t.short += r.gain
+    t.net += r.gain
+    if (r.gain >= 0) t.gains += r.gain
+    else t.losses += r.gain
+  }
+  return t
+}
