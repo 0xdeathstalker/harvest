@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { joinTradeRows, type TradeRow } from "../src/history.ts";
+import { coingeckoPage, joinTradeRows, type TradeRow } from "../src/history.ts";
 import { WSOL } from "../src/record.ts";
 
 const WIF = "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm";
@@ -26,4 +26,30 @@ test("joinTradeRows: a transaction that doesn't net to one token out and one in 
   const row = { ...rows[0], tx_hash: "roundtrip", from_token_address: WSOL, to_token_address: WIF };
   const back = { ...row, from_token_address: WIF, to_token_address: WSOL, from_token_amount: row.to_token_amount, to_token_amount: row.from_token_amount };
   assert.deepEqual(joinTradeRows([row, back]), { swaps: [], skipped: ["roundtrip"] });
+});
+
+test("coingeckoPage: a transaction split across pages is carried, never recorded half", async () => {
+  process.env.COINGECKO_API_KEY ||= "test";
+  const wallet = "Test" + Math.random().toString(36).slice(2); // fresh cache paths every run
+  const at = "2026-12-10T10:00:00Z";
+  const row = (tx: string, from: string, to: string, a: string, b: string): TradeRow => ({ tx_hash: tx, block_timestamp: at, from_token_address: from, to_token_address: to, from_token_amount: a, to_token_amount: b, price_from_in_usd: "1", price_to_in_usd: "1" });
+  const pages: Record<string, any> = {
+    first: { data: [row("A", WIF, WSOL, "1", "2"), row("B", WIF, WSOL, "5", "10")].map((attributes) => ({ attributes })), meta: { next_cursor: "p2" } },
+    p2: { data: [row("B", WSOL, PENGU, "10", "300"), row("C", PENGU, WSOL, "7", "1")].map((attributes) => ({ attributes })), meta: { next_cursor: null } },
+  };
+  const real = globalThis.fetch;
+  globalThis.fetch = (async (url: string) => new Response(JSON.stringify(pages[new URL(url).searchParams.get("cursor") ?? "first"]))) as typeof fetch;
+  try {
+    const now = Date.parse("2026-12-15T00:00:00Z") / 1000;
+    const one = await coingeckoPage(wallet, 2026, { stage: "cg", to: now, pages: 0 }, now, 1);
+    assert.deepEqual(one.swaps.map((s) => s.signature), ["A"]); // B's second hop is on the next page
+    assert.equal(one.next?.stage, "cg");
+    const two = await coingeckoPage(wallet, 2026, one.next as any, now, 1);
+    const b = two.swaps.find((s) => s.signature === "B")!;
+    assert.deepEqual([b.sold.mint, b.sold.amount, b.received.mint, b.received.amount], [WIF, 5, PENGU, 300]);
+    assert.ok(two.swaps.some((s) => s.signature === "C"));
+    assert.equal(two.next?.stage, "rpc"); // CoinGecko's history is exhausted; older swaps come from the RPC
+  } finally {
+    globalThis.fetch = real;
+  }
 });

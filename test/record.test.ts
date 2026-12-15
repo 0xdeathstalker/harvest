@@ -115,3 +115,16 @@ test("csv: quoting, formula-injection guard, header lines", () => {
   assert.equal(lines[5], '"a","b"');
   assert.equal(lines[6], '1,"x"');
 });
+
+// Shape of a real mainnet swap (UQ1j5sCp…, 14 Dec 2026): MEFN for USDC, plus a 3,830-lamport tip on top of the fee.
+test("detectSwapMints: token for token with a small SOL tip is still a swap; the tip isn't a leg", () => {
+  const USDC = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+  const t = tx({
+    preBalances: [1_000_000_000], postBalances: [1_000_000_000 - 5_000 - 3_830],
+    preTokenBalances: [bal(1, PNUT, "210.563971"), bal(2, USDC, "4759.201451")],
+    postTokenBalances: [bal(1, PNUT, "7.699203"), bal(2, USDC, "4764.901604")],
+  });
+  assert.deepEqual(detectSwapMints(t, W), { inMint: PNUT, outMint: USDC });
+  const f = fillFromTx(t, W, PNUT, USDC);
+  assert.deepEqual([f.inAmount, f.outAmount], [202.864768, 5.700153]);
+});

@@ -35,11 +35,12 @@
 - **Done when:** the fixture test passes, and the two sources agree on the user's three real transactions (two swaps and the SOL transfer that funded the wallet).
 
 ### Phase 2 — recent swaps from CoinGecko
-- [ ] Fetch the tax year in 30-day windows, following `cursor` to the end, from newest to oldest. Stop at the first window before CoinGecko's history begins.
-- [ ] Use CoinGecko's own trade-time USD prices; keep `is_anomalous` rows but flag them.
-- [ ] Limit pages per request, and return partial results with a "continue" cursor, so a busy wallet can't run past Vercel's 60-second function limit.
-- [ ] Cache finished windows: past trades don't change.
-- **Done when:** `FYJh…jVq8` returns all its swaps since CoinGecko's history begins, and the two known past swaps (MPLX, VINE) appear with the same amounts `/api/fill` gives.
+- [x] Fetch the tax year in 30-day windows, following `cursor` to the end, from newest to oldest, down to CoinGecko's history boundary (`coingeckoFrom`: the later of 17 Nov 2026 20:00 UTC and 27 days ago). A transaction whose rows straddle two pages is carried to the next call, never recorded half (tested).
+- [x] Use CoinGecko's own trade-time USD prices; ask for anomalous rows too (`include_anomalous=true`, otherwise a hop could be missing) and flag them.
+- [x] Limit pages per request (8 × 300 trades), and return partial results with a "continue" cursor, so a busy wallet can't run past Vercel's 60-second function limit. A whole history stops after 60 pages with a note saying where.
+- [x] Cache finished windows for a day; the current window for a minute.
+- **Done when:** the user's wallet returns its two swaps, and for a busy wallet (`FYJh…jVq8`) a random sample of swaps matches the RPC reading of the same transactions. **Changed:** the original check named two past swaps (MPLX, VINE) whose signatures weren't recorded, so it couldn't be run.
+- [x] **Found and fixed while checking:** `detectSwapMints` (`src/record.ts`) rejected token-for-token swaps where the wallet also paid a small SOL tip on top of the fee, which bots and fast routes do. One token out and one in is now the swap; the SOL change beside it is a tip. Only transactions it used to reject are affected, so earlier records don't change.
 
 ### Phase 3 — older swaps from the Solana RPC
 - [ ] Page `getSignaturesForAddress` back to 1 January of the tax year, skipping signatures already covered by phase 2.
@@ -68,3 +69,4 @@
 - 2026-12-15: drafted. Wallet trades, transfers and history depth checked live on three wallets.
 - 2026-12-15: approved. Measured before building: CoinGecko wallet trades start at about 17 Nov 2026 20:00 UTC for both test wallets (27.5 days before the check), so it isn't yet clear whether that's a fixed start or a rolling window; the code will treat the later of the two as the boundary. `per_page` goes up to 300; anomalous trades are left out unless `include_anomalous=true`. Both test wallets make 1,000+ transactions every few hours, so the RPC fallback needs hard caps. The user's wallet has three transactions: the SOL transfer that funded it, the WIF buy and the harvest. The Helius RPC accepts batched requests.
 - 2026-12-15: phase 1 done. `npm test` 27/27. Live: over the user's three transactions, `swapFromTx` (RPC) and `joinTradeRows` (CoinGecko) give identical sides, amounts and times for both swaps; the transfer is not a swap on either side.
+- 2026-12-15: phase 2 done. `npm test` 29/29 (new: split-page carry with a stubbed fetch; the tip case, which failed before the fix). Live: the user's wallet gives 2 swaps, nothing skipped. `FYJh…jVq8`: three calls of 8 pages took 9–11 s each and gave about 2,200 swaps per call, with no duplicates and no unpriced legs. A sample of 15 matched the RPC 0/15 before the fix: 9 were rejected as "not a swap" (tips), and SOL legs differed slightly. After it, 25 of 25 random swaps matched: token amounts exactly, SOL legs within 0.2%, because the RPC reading counts the wallet's own tips (for example 3.000183867 SOL against CoinGecko's pool amount of 3).
