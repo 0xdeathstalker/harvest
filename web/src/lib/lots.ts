@@ -43,7 +43,8 @@ export function taxEvents(
     const ev = (kind: TaxEvent["kind"], l: HistorySwap["sold"]): TaxEvent => ({
       kind,
       wallet,
-      mint: l.mint,
+      // EVM: "network:address", since one address can be a different token on each chain (WETH on Base and Optimism)
+      mint: s.network ? `${s.network}:${l.mint.toLowerCase()}` : l.mint,
       symbol: l.symbol,
       amount: l.amount,
       value,

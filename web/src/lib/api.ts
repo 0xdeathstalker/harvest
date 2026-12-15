@@ -118,6 +118,7 @@ export type HistorySwap = {
   source: "coingecko" | "rpc"
   anomalous: boolean
   fx: { rate: number; timeUtc: number } | null
+  network?: string // EVM swaps (plan 016); absent = solana
 }
 export type HistoryResponse = {
   swaps: HistorySwap[]

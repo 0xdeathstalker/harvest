@@ -113,8 +113,11 @@ export const initials = (symbol: string) =>
     .slice(0, 2)
     .toUpperCase() || "?"
 
+// EVM hashes go to Blockscan, which finds the transaction on any chain.
 export const solscanTx = (signature: string) =>
-  `https://solscan.io/tx/${signature}`
+  signature.startsWith("0x")
+    ? `https://blockscan.com/tx/${signature}`
+    : `https://solscan.io/tx/${signature}`
 
 const NETWORKS: Record<string, string> = {
   solana: "Solana",

@@ -41,6 +41,7 @@ import {
 import { api, type HarvestRecord, type HistorySwap, type Move } from "@/lib/api"
 import { saveCsv, toCsv } from "@/lib/csv"
 import { amount, shortAddress, solscanTx, usd } from "@/lib/format"
+import { isEvmAddress } from "@/lib/route"
 import { BASE58_ADDRESS } from "@/lib/route"
 import {
   form8949Rows,
@@ -99,7 +100,9 @@ export function TaxReport({
       return []
     }
   })
-  const others = own.filter((w) => w !== wallet).slice(0, 4)
+  // Transfers are read from Solana's RPC, so other wallets apply to Solana wallets only (plan 016).
+  const evm = isEvmAddress(wallet)
+  const others = evm ? [] : own.filter((w) => w !== wallet).slice(0, 4)
   const [o, setO] = useState<Others>({
     status: "idle",
     wallets: [],
@@ -211,7 +214,7 @@ export function TaxReport({
   const { rows, t } = report
   const issues = [
     report.unknownCost.length > 0 &&
-      `Unknown cost for ${report.unknownCost.slice(0, 6).join(", ")}${report.unknownCost.length > 6 ? ` and ${report.unknownCost.length - 6} more` : ""}: bought before ${year} or received from outside ${report.wallets > 1 ? "these wallets" : "this wallet"}${report.wallets > 1 ? "" : " (add your other wallets below if it came from one)"}. ${t.unknown} ${t.unknown === 1 ? "row has" : "rows have"} no gain until you add a cost.`,
+      `Unknown cost for ${report.unknownCost.slice(0, 6).join(", ")}${report.unknownCost.length > 6 ? ` and ${report.unknownCost.length - 6} more` : ""}: bought before ${year} or received from outside ${report.wallets > 1 ? "these wallets" : "this wallet"}${report.wallets > 1 || evm ? "" : " (add your other wallets below if it came from one)"}. ${t.unknown} ${t.unknown === 1 ? "row has" : "rows have"} no gain until you add a cost.`,
     report.unpriced > 0 &&
       `${report.unpriced} swaps have no CoinGecko price on either side.`,
     report.anomalous > 0 &&
@@ -291,15 +294,17 @@ export function TaxReport({
             </AlertDescription>
           </Alert>
         )}
-        <OwnWallets
-          wallet={wallet}
-          others={others}
-          state={o}
-          onChange={(next) =>
-            saveOwn([...own.filter((w) => !others.includes(w)), ...next])
-          }
-          onRetry={() => void loadOthers(others)}
-        />
+        {!evm && (
+          <OwnWallets
+            wallet={wallet}
+            others={others}
+            state={o}
+            onChange={(next) =>
+              saveOwn([...own.filter((w) => !others.includes(w)), ...next])
+            }
+            onRetry={() => void loadOthers(others)}
+          />
+        )}
         <div className="print-hidden flex flex-wrap gap-2">
           <Button
             onClick={() => save("gains", gainCsvRows(rows, profile))}

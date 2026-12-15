@@ -324,13 +324,8 @@ export default function App() {
                 <Tabs defaultValue="harvest" className="gap-6">
                   <TabsList>
                     <TabsTrigger value="harvest">Harvest</TabsTrigger>
-                    {/* Swap history, the report and the harvest log read Solana transactions (EVM: plan 016 phase 3). */}
-                    {!isEvmAddress(route.address) && (
-                      <TabsTrigger value="history">Swap history</TabsTrigger>
-                    )}
-                    {!isEvmAddress(route.address) && (
-                      <TabsTrigger value="tax">Tax report</TabsTrigger>
-                    )}
+                    <TabsTrigger value="history">Swap history</TabsTrigger>
+                    <TabsTrigger value="tax">Tax report</TabsTrigger>
                   </TabsList>
                   <TabsContent value="harvest" className="flex flex-col gap-6">
                     {result.data.losers.length === 0 ? (

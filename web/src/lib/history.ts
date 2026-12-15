@@ -29,6 +29,7 @@ export function historyRows(
       date_utc: new Date(s.time * 1000).toISOString(),
       signature: s.signature,
       type: "swap",
+      network: s.network ?? "solana",
       sold_symbol: s.sold.symbol,
       sold_mint: s.sold.mint,
       sold_amount: s.sold.amount,

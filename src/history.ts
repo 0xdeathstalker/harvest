@@ -2,7 +2,7 @@
 // Two sources give the same shape: CoinGecko's wallet trades for recent swaps, the Solana RPC for older ones.
 
 import { balanceDeltas, detectSwapMints, fillFromTx, priceAt } from "./record.ts";
-import { cgGet, minuteCandlesBefore } from "./coingecko.ts";
+import { cgGet, EVM_ADDRESS, EVM_NETWORKS, isEvm, minuteCandlesBefore } from "./coingecko.ts";
 import { rpc, rpcBatch } from "./solana.ts";
 
 export type Leg = { mint: string; amount: number; priceUsd: number | null };
@@ -13,6 +13,7 @@ export type Swap = {
   received: Leg;
   source: "coingecko" | "rpc"; // coingecko: its trade-time price; rpc: 1-minute candle before the swap
   anomalous: boolean; // CoinGecko flagged the trade's price as anomalous
+  network?: string; // EVM swaps (plan 016); absent = solana
 };
 
 // One row of GET /onchain/networks/solana/wallets/{address}/trades (data[].attributes).
@@ -104,7 +105,7 @@ export const CG_PAGES_PER_CALL = 8; // 300 trades each; keeps a request well und
 export const MAX_CG_PAGES = 60; // per history: about 18,000 trades. Busier wallets are bots; say so.
 
 export type Cursor =
-  | { stage: "cg"; to: number; page?: string; carry?: TradeRow[]; pages: number }
+  | { stage: "cg"; to: number; page?: string; carry?: TradeRow[]; pages: number; net?: number } // net: index into EVM_NETWORKS
   | { stage: "rpc"; before?: string; scanned: number };
 
 export type HistoryPage = {
@@ -120,35 +121,46 @@ export const yearRange = (year: number, now: number) => ({
   end: Math.min(Date.UTC(year + 1, 0, 1) / 1000 - 1, Math.floor(now)),
 });
 
+const KEEP_NET = (network: string) => (swaps: Swap[]) => (network === "solana" ? swaps : swaps.map((s) => ({ ...s, network })));
 const KEEP: (keyof TradeRow)[] = ["tx_hash", "block_timestamp", "from_token_address", "to_token_address", "from_token_amount", "to_token_amount", "price_from_in_usd", "price_to_in_usd", "is_anomalous"];
 const slim = (a: any): TradeRow => Object.fromEntries(KEEP.map((k) => [k, a[k]])) as TradeRow;
 
 // Recent swaps from CoinGecko, newest first, 30-day windows from the end of the year back to the
 // boundary. A transaction's rows can straddle two pages, so the last one is carried to the next call.
+// EVM wallets (plan 016): CoinGecko has the whole year there (checked back to January 2026 on Base), so
+// each network is walked from the end of the year to its start in turn, and there's no RPC stage.
 export async function coingeckoPage(wallet: string, year: number, c: Extract<Cursor, { stage: "cg" }>, now: number, budget = CG_PAGES_PER_CALL): Promise<HistoryPage> {
-  const { start: yearStart } = yearRange(year, now);
-  const start = Math.max(yearStart, coingeckoFrom(now));
+  const { start: yearStart, end } = yearRange(year, now);
+  const evm = isEvm(wallet);
+  const network = evm ? EVM_NETWORKS[c.net ?? 0] : "solana";
+  const start = evm ? yearStart : Math.max(yearStart, coingeckoFrom(now));
+  // After this network: the next EVM network from the end of the year, or the RPC (Solana), or done.
+  const tag = KEEP_NET(network);
+  const after = (): Cursor | null => (!evm ? { stage: "rpc", scanned: 0 } : (c.net ?? 0) + 1 < EVM_NETWORKS.length ? { stage: "cg", to: end, pages: 0, net: (c.net ?? 0) + 1 } : null);
   const rows: TradeRow[] = [...(c.carry ?? [])];
   let cur: Cursor | null = { ...c, carry: undefined };
   for (let i = 0; i < budget && cur?.stage === "cg"; i++) {
-    if (cur.to < start) { cur = { stage: "rpc", scanned: 0 }; break; }
+    if (cur.to < start) { cur = after(); break; }
     if (cur.pages >= MAX_CG_PAGES) {
       const { swaps, skipped } = joinTradeRows(rows);
-      return { swaps, skipped, next: null, reachedUtc: cur.to, note: `Stopped after ${MAX_CG_PAGES * 300} trades: this wallet trades like a bot. Swaps before ${new Date(cur.to * 1000).toISOString().slice(0, 16)} UTC aren't included.` };
+      if (evm && after()) return { swaps: tag(swaps), skipped, next: after(), reachedUtc: cur.to, note: `Stopped on ${network} after ${MAX_CG_PAGES * 300} trades: this wallet trades like a bot.` };
+      return { swaps: tag(swaps), skipped, next: null, reachedUtc: cur.to, note: `Stopped after ${MAX_CG_PAGES * 300} trades: this wallet trades like a bot. Swaps before ${new Date(cur.to * 1000).toISOString().slice(0, 16)} UTC aren't included.` };
     }
     const from = Math.max(start, cur.to - WINDOW);
     const recent = now - cur.to < 2 * 3600;
     const json = await cgGet(
-      `/onchain/networks/solana/wallets/${wallet}/trades?from=${from}&to=${cur.to}&per_page=300&include_anomalous=true${cur.page ? `&cursor=${encodeURIComponent(cur.page)}` : ""}`,
+      `/onchain/networks/${network}/wallets/${wallet}/trades?from=${from}&to=${cur.to}&per_page=300&include_anomalous=true${cur.page ? `&cursor=${encodeURIComponent(cur.page)}` : ""}`,
       recent ? 60 : DAY,
     );
     rows.push(...(json.data ?? []).map((d: any) => slim(d.attributes)));
     const nextPage: string | null = json.meta?.next_cursor ?? null;
+    const net = evm ? { net: c.net ?? 0 } : {};
     cur = nextPage
-      ? { stage: "cg", to: cur.to, page: nextPage, pages: cur.pages + 1 }
+      ? { stage: "cg", to: cur.to, page: nextPage, pages: cur.pages + 1, ...net }
       : from <= start
-        ? { stage: "rpc", scanned: 0 }
-        : { stage: "cg", to: from - 1, pages: cur.pages + 1 };
+        ? after()
+        : { stage: "cg", to: from - 1, pages: cur.pages + 1, ...net };
+    if (evm && cur?.stage === "cg" && (cur.net ?? 0) !== (c.net ?? 0)) break; // one network per call keeps the carry simple
   }
   // Hold back the last transaction while more pages of the same window follow.
   let carry: TradeRow[] = [];
@@ -158,9 +170,11 @@ export async function coingeckoPage(wallet: string, year: number, c: Extract<Cur
     rows.splice(rows.length - carry.length);
   }
   const { swaps, skipped } = joinTradeRows(rows);
-  const reachedUtc = cur?.stage === "cg" ? (cur.page ? Math.min(...swaps.map((s) => s.time), cur.to) : cur.to + 1) : start;
+  const sameNet = cur?.stage === "cg" && (cur.net ?? 0) === (c.net ?? 0);
+  // ponytail: on EVM, progress restarts at the end of the year for each network.
+  const reachedUtc = cur?.stage === "cg" && sameNet ? (cur.page ? Math.min(...swaps.map((s) => s.time), cur.to) : cur.to + 1) : start;
   if (cur?.stage === "cg" && carry.length) cur = { ...cur, carry };
-  return { swaps, skipped, next: cur, reachedUtc };
+  return { swaps: tag(swaps), skipped, next: cur, reachedUtc };
 }
 
 export const RPC_TX_PER_CALL = 40; // transactions read and priced per call: 60 took up to 29 s with a cold cache
@@ -229,7 +243,7 @@ export async function rpcPage(wallet: string, year: number, c: Extract<Cursor, {
 
 // One step of a wallet's history for a tax year: CoinGecko first, then the RPC. Start with `cursor` null.
 export function historyPage(wallet: string, year: number, cursor: Cursor | null, now = Date.now() / 1000): Promise<HistoryPage> {
-  const c = cursor ?? { stage: "cg" as const, to: yearRange(year, now).end, pages: 0 };
+  const c = cursor ?? { stage: "cg" as const, to: yearRange(year, now).end, pages: 0, ...(isEvm(wallet) && { net: 0 }) };
   return c.stage === "cg" ? coingeckoPage(wallet, year, c, now) : rpcPage(wallet, year, c, now);
 }
 
@@ -237,8 +251,11 @@ export function historyPage(wallet: string, year: number, cursor: Cursor | null,
 
 export const encodeCursor = (c: Cursor) => Buffer.from(JSON.stringify(c)).toString("base64url");
 
-const SIG = /^[1-9A-HJ-NP-Za-km-z]{64,90}$/;
-const MINT = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+const SOL_SIG = /^[1-9A-HJ-NP-Za-km-z]{64,90}$/;
+const SOL_MINT = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+const EVM_TX = /^0x[0-9a-fA-F]{64}$/;
+const SIG = { test: (s: string) => SOL_SIG.test(s) || EVM_TX.test(s) };
+const MINT = { test: (s: string) => SOL_MINT.test(s) || EVM_ADDRESS.test(s) };
 const isInt = (v: unknown) => Number.isSafeInteger(v) && (v as number) >= 0;
 const isRow = (r: any) =>
   r && SIG.test(r.tx_hash) && !Number.isNaN(Date.parse(r.block_timestamp)) && MINT.test(r.from_token_address) && MINT.test(r.to_token_address) &&
@@ -255,8 +272,9 @@ export function decodeCursor(s: string): Cursor | null {
   }
   if (c?.stage === "cg" && isInt(c.to) && isInt(c.pages) && (c.page == null || (typeof c.page === "string" && c.page.length < 1000)) &&
     (c.carry == null || (Array.isArray(c.carry) && c.carry.length <= 50 && c.carry.every(isRow))))
-    return { stage: "cg", to: c.to, pages: c.pages, ...(c.page && { page: c.page }), ...(c.carry && { carry: c.carry.map(slim) }) };
-  if (c?.stage === "rpc" && isInt(c.scanned) && (c.before == null || SIG.test(c.before)))
+    if (c.net == null || (Number.isSafeInteger(c.net) && c.net >= 0 && c.net < EVM_NETWORKS.length))
+      return { stage: "cg", to: c.to, pages: c.pages, ...(c.page && { page: c.page }), ...(c.carry && { carry: c.carry.map(slim) }), ...(c.net != null && { net: c.net }) };
+  if (c?.stage === "rpc" && isInt(c.scanned) && (c.before == null || SOL_SIG.test(c.before)))
     return { stage: "rpc", scanned: c.scanned, ...(c.before && { before: c.before }) };
   return null;
 }

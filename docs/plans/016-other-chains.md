@@ -35,9 +35,9 @@
 - **Done when:** an Ethereum loser gets Ethereum twins with a correlation and traders figure, like Solana ones.
 
 ### Phase 3 — EVM swaps in history and report
-- [ ] 014's CoinGecko source works per network; the RPC fallback stays Solana-only until an EVM data source is chosen.
-- [ ] 015's lots and matching include EVM swaps; the report groups by chain and totals across chains.
-- **Done when:** a wallet pair (one Solana, one EVM) produces one report with both.
+- [x] 014's CoinGecko source works per network; the RPC fallback stays Solana-only until an EVM data source is chosen. On EVM, CoinGecko's wallet trades go back to January 2026 (checked on Base), so an EVM history is CoinGecko alone: each network from the end of the year to its start in turn, one network per call. Swaps carry `network`; the swap history CSV has a `network` column; EVM transactions link to Blockscan.
+- [x] 015's lots and matching include EVM swaps. Lots are kept per chain: an EVM token is `network:address`, because one address can be a different token on each chain (WETH is `0x4200…0006` on Base and on Optimism). **Changed:** one report per wallet, not a Solana and an EVM wallet together. A transfer from one to the other crosses a bridge, which `/api/transfers` can't see, so its lots couldn't be carried. The other-wallets form shows for Solana wallets only.
+- **Done when:** an EVM wallet's history and report load with chain-tagged swaps and FIFO lots. (Changed from "a Solana and an EVM wallet in one report", for the reason above.)
 
 ### Phase 4 — harvesting on EVM (separate plan before code)
 - [ ] Write a separate plan: the aggregator (quote, build, simulate), an EVM wallet connection, gas handling, and token approvals, which Solana doesn't need. These add dependencies, which CLAUDE.md treats as a large change.
@@ -59,3 +59,8 @@
   - MEW on Solana: unchanged (popcat r = 0.93 and others).
   - A bad address and an unknown network are refused.
   - In the browser, the Base WETH loser of `0xd8dA…` opens its twins with disabled harvest buttons.
+- 2026-12-15: phase 3 done. `npm test` 48/48. A new test walks all 7 networks for an EVM wallet with `fetch` stubbed, checking the order, that swaps are tagged and that there's no RPC stage, plus a cursor round-trip and a bad network index. Live `/api/history`:
+  - `0x757a…9ef3`: 1 Base swap in 14 calls (40.9 s, most of it empty windows).
+  - `0xaeb5…94cf5`: 2,084 Base swaps in 15 calls (49 s); none without a price.
+  - In the browser, the Tax report tab for `0x757a…` builds: 1 WETH disposal, proceeds $30.99, unknown cost (bought before 2026), Form 8949 and the detailed CSV offered, no other-wallets form.
+  - ponytail: networks are read one after another; read them in parallel if EVM histories feel slow.

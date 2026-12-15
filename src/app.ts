@@ -105,14 +105,15 @@ export async function handle(req: IncomingMessage, res: ServerResponse) {
       const year = Number(q.get("year"));
       const currency = (q.get("currency") || "usd").toLowerCase();
       const raw = q.get("cursor");
-      if (!BASE58_ADDRESS.test(wallet)) return send(400, { error: "Invalid Solana address" });
+      if (!BASE58_ADDRESS.test(wallet) && !isEvm(wallet)) return send(400, { error: "Invalid address" });
       if (!Number.isInteger(year) || year < 2020 || year > new Date().getUTCFullYear()) return send(400, { error: "Invalid year" });
       if (currency !== "usd" && !(await currencies()).some((c) => c.code === currency)) return send(400, { error: "Unsupported currency" });
       const cursor = raw ? decodeCursor(raw) : null;
       if (raw && !cursor) return send(400, { error: "Invalid cursor" });
       const page = await historyPage(wallet, year, cursor);
       const [symbols, rates] = await Promise.all([
-        tokenSymbols(page.swaps.flatMap((s) => [s.sold.mint, s.received.mint])),
+        // One network per page (plan 016), so one symbol lookup.
+        tokenSymbols(page.swaps.flatMap((s) => [s.sold.mint, s.received.mint]), page.swaps[0]?.network ?? "solana"),
         usdRates(currency, page.swaps.map((s) => s.time)),
       ]);
       const side = (l: Leg) => ({ ...l, symbol: symbols.get(l.mint) ?? null });

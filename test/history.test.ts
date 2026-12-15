@@ -93,3 +93,37 @@ test("historyRows: values in USD and in the currency at the swap's rate; non-swa
   assert.deepEqual([skip.signature, skip.type, skip.sold_amount], ["T1", "not a swap", null]);
   assert.deepEqual(Object.keys(skip), Object.keys(r)); // same columns, so the CSV stays rectangular
 });
+
+test("coingeckoPage on an EVM wallet: each network in turn, swaps tagged, no RPC stage", async () => {
+  const { EVM_NETWORKS } = await import("../src/coingecko.ts");
+  const evm = "0x" + [...crypto.getRandomValues(new Uint8Array(20))].map((b) => b.toString(16).padStart(2, "0")).join(""); // fresh: the disk cache must not answer
+  const A = "0x" + "a".repeat(40), B = "0x" + "b".repeat(40);
+  const tx = (n: string) => "0x" + n.repeat(64);
+  const asked: string[] = [];
+  const real = globalThis.fetch;
+  globalThis.fetch = (async (url: string) => {
+    const net = new URL(url).pathname.split("/networks/")[1].split("/")[0];
+    asked.push(net);
+    const sp = new URL(url).searchParams, at = Date.parse("2026-12-01T00:00:00Z") / 1000;
+    const data = net === "base" && Number(sp.get("from")) <= at && at <= Number(sp.get("to")) ? [{ attributes: { tx_hash: tx("1"), block_timestamp: "2026-12-01T00:00:00Z", from_token_address: A, to_token_address: B, from_token_amount: "1", to_token_amount: "2", price_from_in_usd: "3", price_to_in_usd: "1.5" } }] : [];
+    return new Response(JSON.stringify({ data, meta: { next_cursor: null } }));
+  }) as typeof fetch;
+  try {
+    const now = Date.parse("2026-12-15T00:00:00Z") / 1000;
+    let c: any = { stage: "cg", to: now, pages: 0, net: 0 };
+    const swaps: any[] = [];
+    for (let i = 0; c && i < 200; i++) {
+      assert.equal(c.stage, "cg");
+      const p = await coingeckoPage(evm, 2026, c, now, 20);
+      swaps.push(...p.swaps);
+      c = p.next;
+    }
+    assert.equal(c, null);
+    assert.deepEqual([...new Set(asked)], [...EVM_NETWORKS]);
+    assert.deepEqual(swaps.map((s) => [s.network, s.sold.mint, s.received.amount]), [["base", A, 2]]);
+    assert.deepEqual(decodeCursor(encodeCursor({ stage: "cg", to: 5, pages: 0, net: 2 })), { stage: "cg", to: 5, pages: 0, net: 2 });
+    assert.equal(decodeCursor(encodeCursor({ stage: "cg", to: 5, pages: 0, net: 99 } as any)), null);
+  } finally {
+    globalThis.fetch = real;
+  }
+});
