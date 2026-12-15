@@ -155,24 +155,27 @@ export function HarvestSheet({
   const { publicKey, sendTransaction } = useWallet()
   const connected = publicKey?.toBase58() ?? null
   const [percent, setPercent] = useState<number>(25)
-  const [quote, setQuote] = useState<QuoteState>({ status: "loading" })
-  const [override, setOverride] = useState(false)
-  const [sign, setSign] = useState<SignState>({ step: "idle" })
   const [reload, setReload] = useState(0)
+  // Keyed by the quote's inputs: a new amount or twin shows "loading" and clears the override, without a reset in the effect.
+  const key = [loser.mint, loser.balanceRaw, twin.mint, percent, reload].join("|")
+  const [fetched, setFetched] = useState<QuoteState & { key: string }>({ status: "loading", key: "" })
+  const quote: QuoteState = fetched.key === key ? fetched : { status: "loading" }
+  const [overrideKey, setOverrideKey] = useState<string | null>(null)
+  const override = overrideKey === key
+  const setOverride = (on: boolean) => setOverrideKey(on ? key : null)
+  const [sign, setSign] = useState<SignState>({ step: "idle" })
   const [pickerOpen, setPickerOpen] = useState(false)
 
   useEffect(() => {
     let live = true
-    setQuote({ status: "loading" })
-    setOverride(false)
     api
       .quote(loser.mint, twin.mint, loser.balanceRaw, percent)
-      .then((q) => live && setQuote({ status: "done", quote: q }))
-      .catch((e: Error) => live && setQuote({ status: "error", error: e.message }))
+      .then((q) => live && setFetched({ status: "done", quote: q, key }))
+      .catch((e: Error) => live && setFetched({ status: "error", error: e.message, key }))
     return () => {
       live = false
     }
-  }, [loser.mint, loser.balanceRaw, twin.mint, percent, reload])
+  }, [key]) // eslint-disable-line react-hooks/exhaustive-deps -- key holds every input the quote reads
 
   const q = quote.status === "done" ? quote.quote : null
   // Realised loss estimate uses the same method as the CSV record: amount × (CoinGecko price − average buy).

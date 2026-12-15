@@ -139,7 +139,7 @@ export default function App() {
   const [rate, setRate] = useState(30)
   const historyState = useHistoryState()
   const trade = isTrade(historyState) ? historyState : null
-  const [harvested, setHarvested] = useState<string | null>(null) // wallet whose balances a harvest just changed
+  const harvested = useRef<string | null>(null) // wallet whose balances a harvest just changed
   const [records, setRecords] = useState<HarvestRecord[]>([])
   const [downloaded, setDownloaded] = useState<HarvestRecord[]>([])
   const exported = records.every((r) => downloaded.includes(r))
@@ -168,7 +168,10 @@ export default function App() {
       })
       .finally(() => inFlight.current.delete(w))
   }
-  const forget = (w: string) => setResults(({ [w]: _, ...rest }) => rest)
+  const forget = (w: string) =>
+    setResults((rs) =>
+      Object.fromEntries(Object.entries(rs).filter(([k]) => k !== w))
+    )
   useEffect(() => {
     if (wallet && !results[wallet]) fetchWallet(wallet)
   }, [wallet, results])
@@ -248,10 +251,10 @@ export default function App() {
 
   // Balances refresh once the drawer is closed, so the result stays readable until then.
   useEffect(() => {
-    if (!harvested || drawerOpen) return
-    fetchWallet(harvested, { refresh: true })
-    setHarvested(null)
-  }, [harvested, drawerOpen])
+    if (!harvested.current || drawerOpen) return
+    fetchWallet(harvested.current, { refresh: true })
+    harvested.current = null
+  }, [drawerOpen])
 
   const step =
     result?.status === "done" ? (drawerOpen || walletRecords.length ? 2 : 1) : 0
@@ -410,7 +413,7 @@ export default function App() {
           twin={trade.twin}
           analysedWallet={wallet}
           onClose={closeDrawer}
-          onConfirmed={() => setHarvested(wallet)}
+          onConfirmed={() => (harvested.current = wallet)}
           onRecord={addRecord}
           onAnalyseConnected={(w) => analyse(w, { replace: true })}
         />
