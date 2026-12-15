@@ -1,6 +1,6 @@
 import {
-  walletBalances, walletPnl, stablecoinIds, solanaMintById, coinCategories, categoryIndex, categoryCoins, topPool,
-  dailyCloses, type Holding, type TokenPnl,
+  walletBalances, walletPnl, stablecoinIds, addressById, solanaMintById, coinCategories, categoryIndex, categoryCoins, topPool,
+  dailyCloses, tokenKey, type Holding, type TokenPnl,
 } from "./coingecko.ts";
 
 export const MIN_VALUE_USD = 0.1; // ignore dust positions
@@ -15,10 +15,10 @@ export type Loser = Holding & { lossUsd: number; avgBuyUsd: number; basisPartial
 // Loss is on the balance actually held: balance × (price − average buy). Not CoinGecko's unrealized_pnl_usd,
 // which uses the net traded amount and ignores transfers (plan 007).
 export function pickLosers(holdings: Holding[], pnl: TokenPnl[], stables: Set<string>): Loser[] {
-  const byMint = new Map(pnl.map((p) => [p.mint, p]));
+  const byToken = new Map(pnl.map((p) => [tokenKey(p.network, p.mint), p]));
   const losers: Loser[] = [];
   for (const h of holdings) {
-    const p = byMint.get(h.mint);
+    const p = byToken.get(tokenKey(h.network, h.mint));
     const avgBuyUsd = p?.avgBuyUsd;
     if (!p || avgBuyUsd == null || !(h.priceUsd < avgBuyUsd)) continue;
     if (h.valueUsd < MIN_VALUE_USD) continue;
@@ -32,11 +32,12 @@ export function pickLosers(holdings: Holding[], pnl: TokenPnl[], stables: Set<st
 // Pure: realised PnL on tokens that were both bought and sold, stablecoins excluded (plan 008).
 // Where a wallet sold more than it bought, CoinGecko books the extra (transferred-in) tokens as pure profit;
 // here they are left out, and `partial` counts those tokens.
-export function realisedPnl(pnl: TokenPnl[], stableMints: Set<string>): { usd: number; partial: number } {
+// stableKeys: tokenKey(network, address) of every stablecoin.
+export function realisedPnl(pnl: TokenPnl[], stableKeys: Set<string>): { usd: number; partial: number } {
   let usd = 0;
   let partial = 0;
   for (const t of pnl) {
-    if (stableMints.has(t.mint)) continue;
+    if (stableKeys.has(tokenKey(t.network, t.mint))) continue;
     if (t.sold > t.bought * 1.01) partial++;
     if (t.avgBuyUsd != null && t.avgSellUsd != null) usd += Math.min(t.bought, t.sold) * (t.avgSellUsd - t.avgBuyUsd);
   }
@@ -44,12 +45,16 @@ export function realisedPnl(pnl: TokenPnl[], stableMints: Set<string>): { usd: n
 }
 
 export async function findLosers(wallet: string) {
-  const [holdings, pnl, stables, mints] = await Promise.all([
-    walletBalances(wallet), walletPnl(wallet), stablecoinIds(), solanaMintById(),
-  ]);
+  const [holdings, pnl, stables] = await Promise.all([walletBalances(wallet, MIN_VALUE_USD), walletPnl(wallet), stablecoinIds()]);
   const losers = pickLosers(holdings, pnl, stables);
-  const stableMints = new Set([...stables].flatMap((id) => mints.get(id) ?? [])); // PnL rows carry no coin id
-  const realised = realisedPnl(pnl, stableMints);
+  // PnL rows carry no coin id: stablecoins are matched by their address on each network the wallet traded on.
+  const networks = [...new Set(pnl.map((p) => p.network))];
+  const stableKeys = new Set<string>();
+  for (const n of networks) {
+    const ids = await addressById(n);
+    for (const id of stables) if (ids.has(id)) stableKeys.add(tokenKey(n, ids.get(id)!));
+  }
+  const realised = realisedPnl(pnl, stableKeys);
   return {
     wallet,
     realizedPnlUsd: realised.usd, // gains a harvested loss could offset

@@ -5,7 +5,7 @@ import { findLosers, findTwins } from "./harvest.ts";
 import { quoteHarvest, buildSwapTx, amountFromPercent, PERCENTS, tokenMarket } from "./swap.ts";
 import { txStatus, getTransaction } from "./solana.ts";
 import { fillFromTx, priceAt, buildRecord, detectSwapMints } from "./record.ts";
-import { minuteCandlesBefore, tokenSymbols, walletPnl } from "./coingecko.ts";
+import { isEvm, minuteCandlesBefore, tokenSymbols, walletPnl } from "./coingecko.ts";
 import { currencies, usdRates, usdTo, RATE_SOURCE } from "./fx.ts";
 import { decodeCursor, encodeCursor, historyPage, transfersBetween, type Leg } from "./history.ts";
 
@@ -74,7 +74,7 @@ export async function handle(req: IncomingMessage, res: ServerResponse) {
   try {
     if (url.pathname === "/api/losers") {
       const wallet = q.get("wallet") ?? "";
-      if (!BASE58_ADDRESS.test(wallet)) return send(400, { error: "Invalid Solana address" });
+      if (!BASE58_ADDRESS.test(wallet) && !isEvm(wallet)) return send(400, { error: "Invalid address: give a Solana or EVM (0x…) address" });
       return send(200, { ...(await findLosers(wallet)), attribution: "Data by Coingecko API" });
     }
 

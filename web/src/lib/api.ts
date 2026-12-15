@@ -1,6 +1,7 @@
 // Typed client for the Harvest server. The CoinGecko key stays on the server; the browser only calls /api.
 
 export type Loser = {
+  network: string // CoinGecko onchain network id: solana, eth, base, …
   mint: string
   symbol: string
   name: string

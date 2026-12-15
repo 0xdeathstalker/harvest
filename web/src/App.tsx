@@ -40,6 +40,7 @@ import {
 } from "@/lib/api"
 import { shortAddress } from "@/lib/format"
 import {
+  isEvmAddress,
   linkTo,
   navigate,
   parseRoute,
@@ -256,7 +257,7 @@ export default function App() {
 
   return (
     <div className="flex min-h-svh flex-col">
-      <AppHeader />
+      <AppHeader evm={route.page === "wallet" && isEvmAddress(route.address)} />
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
         {route.page === "landing" ? (
           <ConnectHero
@@ -323,8 +324,13 @@ export default function App() {
                 <Tabs defaultValue="harvest" className="gap-6">
                   <TabsList>
                     <TabsTrigger value="harvest">Harvest</TabsTrigger>
-                    <TabsTrigger value="history">Swap history</TabsTrigger>
-                    <TabsTrigger value="tax">Tax report</TabsTrigger>
+                    {/* Swap history, the report and the harvest log read Solana transactions (EVM: plan 016 phase 3). */}
+                    {!isEvmAddress(route.address) && (
+                      <TabsTrigger value="history">Swap history</TabsTrigger>
+                    )}
+                    {!isEvmAddress(route.address) && (
+                      <TabsTrigger value="tax">Tax report</TabsTrigger>
+                    )}
                   </TabsList>
                   <TabsContent value="harvest" className="flex flex-col gap-6">
                     {result.data.losers.length === 0 ? (
@@ -360,15 +366,17 @@ export default function App() {
                         }
                       />
                     )}
-                    <HarvestLog
-                      key={"log-" + route.address}
-                      wallet={route.address}
-                      records={walletRecords}
-                      onRecord={addRecord}
-                      onDownloaded={() =>
-                        setDownloaded((d) => [...d, ...walletRecords])
-                      }
-                    />
+                    {!isEvmAddress(route.address) && (
+                      <HarvestLog
+                        key={"log-" + route.address}
+                        wallet={route.address}
+                        records={walletRecords}
+                        onRecord={addRecord}
+                        onDownloaded={() =>
+                          setDownloaded((d) => [...d, ...walletRecords])
+                        }
+                      />
+                    )}
                   </TabsContent>
                   <TabsContent value="history">
                     <SwapHistory

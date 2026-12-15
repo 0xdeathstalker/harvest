@@ -16,3 +16,9 @@ test("parseRoute: a bad address goes to the landing page with the address kept",
   assert.deepEqual(parseRoute(walletPath(W.replace("F", "0"))), { page: "landing", badAddress: W.replace("F", "0") }); // 0 isn't base58
   assert.deepEqual(parseRoute("/w/%E0%A4%A"), { page: "landing", badAddress: "%E0%A4%A" }); // malformed escape must not throw
 });
+
+test("parseRoute (plan 016): an EVM address opens its wallet page; a short 0x string doesn't", () => {
+  const evm = "0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045";
+  assert.deepEqual(parseRoute(`/w/${evm}`), { page: "wallet", address: evm });
+  assert.deepEqual(parseRoute("/w/0x1234"), { page: "landing", badAddress: "0x1234" });
+});

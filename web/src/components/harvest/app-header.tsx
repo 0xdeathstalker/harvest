@@ -7,7 +7,8 @@ import { linkTo } from "@/lib/route"
 import { CurrencyPicker } from "./currency-picker"
 import { WalletButton } from "./wallet-button"
 
-export function AppHeader() {
+// evm: an EVM wallet is on screen; Harvest reads it but swaps only on Solana (plan 016).
+export function AppHeader({ evm = false }: { evm?: boolean }) {
   const { theme, setTheme } = useTheme()
   const dark = theme !== "light"
   return (
@@ -21,7 +22,7 @@ export function AppHeader() {
         </a>
         <Badge variant="secondary" className="hidden sm:inline-flex">
           <span className="size-1.5 rounded-full bg-gain" />
-          Solana mainnet
+          {evm ? "EVM chains · read-only" : "Solana mainnet"}
         </Badge>
         <div className="flex-1" />
         <CurrencyPicker />

@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import { pickLosers, realisedPnl, returnCorrelation, MIN_OVERLAP_DAYS } from "../src/harvest.ts";
 
 // valueUsd = balance × price
-const h = (mint: string, coinId: string | null, priceUsd: number, balance = 10) => ({
-  mint, coinId, symbol: mint, name: mint, balance, balanceRaw: String(balance), priceUsd, valueUsd: balance * priceUsd,
+const h = (mint: string, coinId: string | null, priceUsd: number, balance = 10, network = "solana") => ({
+  network, mint, coinId, symbol: mint, name: mint, balance, balanceRaw: String(balance), priceUsd, valueUsd: balance * priceUsd,
 });
-const p = (mint: string, avgBuyUsd: number | null, bought = 10, sold = 0, avgSellUsd: number | null = null) => ({ mint, avgBuyUsd, avgSellUsd, bought, sold });
+const p = (mint: string, avgBuyUsd: number | null, bought = 10, sold = 0, avgSellUsd: number | null = null, network = "solana") => ({ network, mint, avgBuyUsd, avgSellUsd, bought, sold });
 
 test("pickLosers: keeps only real losses; drops gains, stablecoins, dust, missing PnL; biggest loss first", () => {
   const holdings = [h("A", "a", 10), h("B", "b", 5), h("USDT", "tether", 0.99), h("D", "d", 0.009), h("G", "g", 2), h("N", null, 3)];
@@ -53,6 +53,17 @@ test("realisedPnl: matched buys and sells only; unbought sales, stablecoins and 
   assert.deepEqual(realisedPnl([p("B", 2, 10, 100, 3)], new Set()), { usd: 10, partial: 1 });
   // received only by transfer, then sold: no cost known, so no profit claimed
   assert.deepEqual(realisedPnl([p("C", null, 0, 50, 3)], new Set()), { usd: 0, partial: 1 });
-  assert.deepEqual(realisedPnl([p("USDT", 1, 10, 1000, 2), p("D", 2, 10)], new Set(["USDT"])), { usd: 0, partial: 0 });
+  assert.deepEqual(realisedPnl([p("USDT", 1, 10, 1000, 2), p("D", 2, 10)], new Set(["solana USDT"])), { usd: 0, partial: 0 });
   assert.equal(realisedPnl([p("E", 5, 10, 10, 3)], new Set()).usd, -20);
+});
+
+test("pickLosers (plan 016): a token is matched on its own network; EVM addresses ignore case", () => {
+  // Same address on two chains (CREATE2 deployments): each holding takes its own chain's average buy.
+  const holdings = [h("0xAbC", "x", 5, 10, "eth"), h("0xabc", "x", 5, 10, "base")];
+  const pnl = [p("0xabc", 20, 10, 0, null, "eth"), p("0xabc", 4, 10, 0, null, "base")];
+  const losers = pickLosers(holdings, pnl, new Set());
+  assert.deepEqual(losers.map((l) => [l.network, l.lossUsd]), [["eth", -150]]); // base is in profit
+  // Solana addresses are case-sensitive: no match across case
+  assert.equal(pickLosers([h("Abc", "y", 5)], [p("abc", 20)], new Set()).length, 0);
+  assert.deepEqual(realisedPnl([p("0xUSD", 1, 10, 10, 2, "base")], new Set(["base 0xusd"])), { usd: 0, partial: 0 });
 });

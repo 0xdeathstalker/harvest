@@ -1,6 +1,6 @@
 # 016 — Other chains
 
-- **Status:** draft
+- **Status:** in-progress
 - **Owner:** agent and user (choice of chains, wallet library)
 - **Priority:** 4 of 5. Reading other chains reuses CoinGecko endpoints Harvest already calls; harvesting on them needs new dependencies and its own testing.
 - **Why:** many Solana traders also hold tokens on Ethereum and its layer 2s. A tax report covers all of a person's wallets, and losses on one chain can offset gains on another.
@@ -14,6 +14,8 @@
 ## Facts this plan relies on (checked 15 Dec 2026)
 - `GET /onchain/wallets/{address}/pnl?networks=eth,base` and `/balances?networks=eth,base` both worked for an EVM wallet in one call (47 tokens with PnL, 744 holdings).
 - Mixing Solana and EVM in one call returns 400: "EVM networks can be queried together; non-EVM networks must be queried separately". So Solana and EVM need separate calls.
+- Both wallet endpoints are **paged** (checked 15 Dec 2026): `balances` returns 50 holdings a page, most valuable first, and `pnl` 100 tokens a page, with `&page=N`. Before this plan Harvest read only page 1, on Solana too. Each row carries `network`. A balances page took about 1.7 s for a wallet with thousands of tokens; a pnl page about 0.3 s.
+- `/onchain/networks` gives each network's `coingecko_asset_platform_id`, the key used in `/coins/list` platforms: solana=solana, eth=ethereum, base=base, arbitrum=arbitrum-one, optimism=optimistic-ethereum, polygon_pos=polygon-pos, bsc=binance-smart-chain, avax=avalanche.
 - `/onchain/networks` lists 222 networks. Wallet transfers support 16 named networks, including eth, base, bsc, polygon_pos, arbitrum, optimism and avax.
 - `/coins/list?include_platform=true` (already cached by Harvest) maps coin ids to token addresses on every platform, so twin search can work per chain.
 - Jupiter is Solana-only. EVM swaps need another aggregator.
@@ -21,10 +23,10 @@
 ## Phases
 
 ### Phase 1 — EVM losses, read-only
-- [ ] Accept an EVM address (`0x…`, checksummed) as well as a Solana one; route `/w/<address>` by format (`web/src/lib/route.ts`, its tests).
-- [ ] `src/coingecko.ts`: `walletBalances` and `walletPnl` take a list of networks; one call per VM family.
-- [ ] `pickLosers` works unchanged; each loser carries its network. Stablecoin and dust filters apply per chain.
-- [ ] The losses table shows a network badge and groups by chain.
+- [x] Accept an EVM address (`0x…`) as well as a Solana one; route `/w/<address>` by format (`web/src/lib/route.ts`, its tests). **Changed:** no EIP-55 checksum check, which would need keccak (a new dependency); CoinGecko rejects unknown addresses.
+- [x] `src/coingecko.ts`: `walletBalances` and `walletPnl` ask for Solana or the EVM networks by address format, and read every page, four at a time. Balances stop at the first page ending under $0.10, and at most at the 500 most valuable holdings. PnL stops at 2,000 tokens.
+- [x] `pickLosers` matches a holding to its PnL by network and address (`tokenKey`; EVM case-insensitive); each loser carries its network. Stablecoins are matched by their address on each network (`addressById`, from the coin list's platforms).
+- [x] The losses table shows a network badge. **Changed:** sorted by loss across chains instead of grouped, since the badge already says which chain. On an EVM wallet the header reads "EVM chains · read-only". Swap history, the tax report and the harvest log are hidden (they read Solana transactions), and twins say "Solana only, for now" until phase 2.
 - **Done when:** the EVM test wallet shows losers per chain, and the totals match CoinGecko PnL for tokens without transfers.
 
 ### Phase 2 — twins per chain
@@ -48,4 +50,6 @@
 - Judges and users see Harvest as a Solana tool. Lead with Solana, and add chains without making the Solana flow slower or more complex.
 
 ## Log
+- 2026-12-15: the user asked for the plans to be executed in order; chains defaulted to the 7 EVM networks named above (owner: user can trim the list).
+- 2026-12-15: phase 1 done. `npm test` 47/47 (a token is matched on its own network; EVM case; an EVM route). Live, `0xd8dA…6045`: 2 losers, WETH on Base (−$293.09) and on Optimism (−$61.33). The average buy matches CoinGecko's PnL exactly (2,412.95 and 3,125.12), and so does the loss per unit (−$1,044.07 vs −$1,044.05). CoinGecko's own unrealised figure applies it to the net traded 28.2 WETH, but the wallet holds 0.28, the plan 007 difference. Pages one after another took 70 s for this wallet; four at a time with the 500-holding cap, 9.5 s. The Solana wallets are unchanged, except that `FYJh…` now shows 20 losers because pages past the first are read. In the browser, the address pasted on the landing page opens `/w/0x…` with chain badges, at 1280px and 390px.
 - 2026-12-15: drafted. EVM PnL and balances, the mixed-network error and the network count checked live.

@@ -40,7 +40,36 @@ export async function cgGet(path: string, ttlSec = 0): Promise<any> {
 const HOUR = 3600;
 const DAY = 24 * HOUR;
 
+// Chains (plan 016). CoinGecko's wallet endpoints take EVM networks together, Solana on its own.
+// ponytail: a fixed list of the 7 EVM networks CoinGecko's wallet endpoints name; more are a config change.
+export const EVM_NETWORKS = ["eth", "base", "arbitrum", "optimism", "polygon_pos", "bsc", "avax"];
+// Onchain network id -> asset platform id in /coins/list (checked 15 Dec 2026 via /onchain/networks).
+export const PLATFORM: Record<string, string> = {
+  solana: "solana", eth: "ethereum", base: "base", arbitrum: "arbitrum-one", optimism: "optimistic-ethereum",
+  polygon_pos: "polygon-pos", bsc: "binance-smart-chain", avax: "avalanche",
+};
+export const EVM_ADDRESS = /^0x[0-9a-fA-F]{40}$/;
+export const isEvm = (wallet: string) => EVM_ADDRESS.test(wallet);
+const networksOf = (wallet: string) => (isEvm(wallet) ? EVM_NETWORKS.join(",") : "solana");
+// EVM addresses are case-insensitive: CoinGecko returns them lower-case. Solana's are case-sensitive.
+export const tokenKey = (network: string, address: string) => `${network} ${network === "solana" ? address : address.toLowerCase()}`;
+
+// Pages of a wallet endpoint, four at a time, until a short page, `enough` says stop, or `max` pages.
+// One page after another took 70 s for a wallet with thousands of tokens, past Vercel's 60 s limit.
+async function pages<T>(path: string, list: (json: any) => T[], size: number, max: number, enough: (page: T[]) => boolean = () => false): Promise<T[]> {
+  const out: T[] = [];
+  for (let p = 1; p <= max; p += 4) {
+    const batch = await Promise.all([p, p + 1, p + 2, p + 3].filter((n) => n <= max).map(async (n) => list(await cgGet(`${path}&page=${n}`))));
+    for (const page of batch) {
+      out.push(...page);
+      if (page.length < size || enough(page)) return out;
+    }
+  }
+  return out;
+}
+
 export type Holding = {
+  network: string;
   mint: string;
   symbol: string;
   name: string;
@@ -51,9 +80,13 @@ export type Holding = {
   valueUsd: number;
 };
 
-export async function walletBalances(wallet: string): Promise<Holding[]> {
-  const json = await cgGet(`/onchain/wallets/${wallet}/balances?networks=solana`);
-  return (json.data?.attributes?.balances ?? []).map((b: any) => ({
+// 50 holdings a page, most valuable first (checked 15 Dec 2026): stop once a page ends below `minValueUsd`.
+// ponytail: at most the 500 most valuable holdings (10 pages at about 1.7 s each); a loser below them is smaller than all of them.
+export async function walletBalances(wallet: string, minValueUsd = 0): Promise<Holding[]> {
+  const rows = await pages(`/onchain/wallets/${wallet}/balances?networks=${networksOf(wallet)}`, (j) => j.data?.attributes?.balances ?? [], 50, 10,
+    (page: any[]) => Number(page.at(-1)?.value_usd ?? 0) < minValueUsd);
+  return rows.map((b: any) => ({
+    network: b.network ?? "solana",
     mint: b.address,
     symbol: b.symbol,
     name: b.name,
@@ -66,12 +99,14 @@ export async function walletBalances(wallet: string): Promise<Holding[]> {
 }
 
 // bought and sold are token amounts through trades; transfers in/out are not counted.
-export type TokenPnl = { mint: string; bought: number; sold: number; avgBuyUsd: number | null; avgSellUsd: number | null };
+export type TokenPnl = { network: string; mint: string; bought: number; sold: number; avgBuyUsd: number | null; avgSellUsd: number | null };
 
 // CoinGecko's own realised and unrealised totals are deliberately not returned: both mishandle transfers (plans 007, 008).
+// 100 tokens a page (checked 15 Dec 2026). ponytail: at most 20 pages (2,000 tokens); a held token past that has no average buy, so it isn't shown as a loser.
 export async function walletPnl(wallet: string): Promise<TokenPnl[]> {
-  const a = (await cgGet(`/onchain/wallets/${wallet}/pnl?networks=solana`)).data?.attributes ?? {};
-  return (a.token_stats ?? []).map((t: any) => ({
+  const rows = await pages(`/onchain/wallets/${wallet}/pnl?networks=${networksOf(wallet)}`, (j) => j.data?.attributes?.token_stats ?? [], 100, 20);
+  return rows.map((t: any) => ({
+    network: t.network ?? "solana",
     mint: t.address,
     bought: Number(t.total_buy_token_amount ?? 0),
     sold: Number(t.total_sell_token_amount ?? 0),
@@ -86,15 +121,17 @@ export async function stablecoinIds(): Promise<Set<string>> {
   return new Set(coins.map((c: any) => c.id));
 }
 
-// coin id -> Solana mint, for every coin listed on Solana.
-let solanaMints: Map<string, string> | undefined;
-export async function solanaMintById(): Promise<Map<string, string>> {
-  if (!solanaMints) {
+// coin id -> token address on one network, for every coin listed there.
+const byNetwork = new Map<string, Map<string, string>>();
+export async function addressById(network: string): Promise<Map<string, string>> {
+  if (!byNetwork.has(network)) {
+    const platform = PLATFORM[network];
     const list = await cgGet(`/coins/list?include_platform=true`, DAY);
-    solanaMints = new Map(list.filter((c: any) => c.platforms?.solana).map((c: any) => [c.id, c.platforms.solana]));
+    byNetwork.set(network, new Map(list.filter((c: any) => platform && c.platforms?.[platform]).map((c: any) => [c.id, network === "solana" ? c.platforms[platform] : c.platforms[platform].toLowerCase()])));
   }
-  return solanaMints;
+  return byNetwork.get(network)!;
 }
+export const solanaMintById = () => addressById("solana");
 
 export async function coinCategories(coinId: string): Promise<string[]> {
   const coin = await cgGet(

@@ -4,8 +4,14 @@ import { useSyncExternalStore, type MouseEvent } from "react"
 // Two routes, so the History API is enough and no router library is needed (plan 009).
 
 export const BASE58_ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/
+// EVM wallets are read-only (plan 016). ponytail: no EIP-55 checksum check, which would need keccak; CoinGecko rejects unknown addresses.
+export const EVM_ADDRESS = /^0x[0-9a-fA-F]{40}$/
+export const isEvmAddress = (a: string) => EVM_ADDRESS.test(a)
+export const isWalletAddress = (a: string) =>
+  BASE58_ADDRESS.test(a) || EVM_ADDRESS.test(a)
 
-export type Route = { page: "landing"; badAddress?: string } | { page: "wallet"; address: string }
+export type Route =
+  { page: "landing"; badAddress?: string } | { page: "wallet"; address: string }
 
 // Pure: anything that isn't a wallet page is the landing page. A malformed address is kept so the form can show it.
 export function parseRoute(pathname: string): Route {
@@ -17,7 +23,9 @@ export function parseRoute(pathname: string): Route {
   } catch {
     // malformed escape such as "%E0": show it as typed
   }
-  return BASE58_ADDRESS.test(address) ? { page: "wallet", address } : { page: "landing", badAddress: address }
+  return isWalletAddress(address)
+    ? { page: "wallet", address }
+    : { page: "landing", badAddress: address }
 }
 
 export const walletPath = (address: string) => `/w/${address}`
@@ -47,7 +55,10 @@ if (typeof window !== "undefined")
 // Keeps the current page on screen until the returned function is called: Back is undone and closing the tab asks first.
 // The entry's state is taken out meanwhile, so reloading anyway can't reopen the drawer with a live Sign button.
 export function holdPage(): () => void {
-  const mine = { path: window.location.pathname, state: window.history.state as unknown }
+  const mine = {
+    path: window.location.pathname,
+    state: window.history.state as unknown,
+  }
   const warn = (e: BeforeUnloadEvent) => e.preventDefault()
   held = mine
   window.history.replaceState(null, "", mine.path)
@@ -59,16 +70,25 @@ export function holdPage(): () => void {
   }
 }
 
-export const usePathname = () => useSyncExternalStore(subscribe, () => held?.path ?? window.location.pathname)
+export const usePathname = () =>
+  useSyncExternalStore(subscribe, () => held?.path ?? window.location.pathname)
 
 // State stored with the current history entry. It survives Back, Forward and refresh.
-export const useHistoryState = (): unknown => useSyncExternalStore(subscribe, () => (held ? held.state : window.history.state))
+export const useHistoryState = (): unknown =>
+  useSyncExternalStore(subscribe, () =>
+    held ? held.state : window.history.state
+  )
 
 // Passing state adds an entry even on the same path: that's how the harvest drawer gets its own Back step.
-export function navigate(path: string, { replace = false, state = null }: { replace?: boolean; state?: unknown } = {}) {
+export function navigate(
+  path: string,
+  { replace = false, state = null }: { replace?: boolean; state?: unknown } = {}
+) {
   if (held) return
   const samePage = path === window.location.pathname
-  window.history[replace || (samePage && !state) ? "replaceState" : "pushState"](state, "", path)
+  window.history[
+    replace || (samePage && !state) ? "replaceState" : "pushState"
+  ](state, "", path)
   window.dispatchEvent(new Event(NAVIGATE))
   if (!samePage) window.scrollTo(0, 0)
 }
@@ -77,7 +97,8 @@ export function navigate(path: string, { replace = false, state = null }: { repl
 export const linkTo = (path: string) => ({
   href: path,
   onClick: (e: MouseEvent) => {
-    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)
+      return
     e.preventDefault()
     navigate(path)
   },
