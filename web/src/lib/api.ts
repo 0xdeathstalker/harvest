@@ -86,6 +86,18 @@ export type HarvestRecord = {
   notes: string
 }
 
+export type HistoryLeg = { mint: string; symbol: string | null; amount: number; priceUsd: number | null }
+export type HistorySwap = {
+  signature: string
+  time: number
+  sold: HistoryLeg
+  received: HistoryLeg
+  source: "coingecko" | "rpc"
+  anomalous: boolean
+  fx: { rate: number; timeUtc: number } | null
+}
+export type HistoryResponse = { swaps: HistorySwap[]; skipped: string[]; next: string | null; reachedUtc: number; note: string | null; currency: string }
+
 export type Currency = { code: string; name: string; unit: string; perUsd: number }
 export type FxResponse = { currencies: Currency[]; source: string }
 
@@ -126,6 +138,8 @@ export const api = {
   fill: (signature: string, wallet: string, currency: string, mints?: { inMint: string; outMint: string }) =>
     call<{ record: HarvestRecord }>(`/api/fill?${qs({ signature, wallet, currency, ...(mints ?? {}) })}`),
   fx: () => call<FxResponse>("/api/fx"),
+  history: (wallet: string, year: number, currency: string, cursor: string | null) =>
+    call<HistoryResponse>(`/api/history?${qs({ wallet, year: String(year), currency, ...(cursor ? { cursor } : {}) })}`),
 }
 
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))

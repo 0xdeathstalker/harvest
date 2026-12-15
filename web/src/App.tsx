@@ -1,11 +1,24 @@
 import { useEffect, useRef, useState } from "react"
 import { useWallet } from "@solana/wallet-adapter-react"
-import { ArrowLeftIcon, CheckIcon, CircleCheckIcon, CopyIcon, RefreshCwIcon } from "lucide-react"
+import {
+  ArrowLeftIcon,
+  CheckIcon,
+  CircleCheckIcon,
+  CopyIcon,
+  RefreshCwIcon,
+} from "lucide-react"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
@@ -16,18 +29,37 @@ import { HarvestSheet } from "@/components/harvest/harvest-sheet"
 import { LoserTable } from "@/components/harvest/loser-table"
 import { Steps } from "@/components/harvest/steps"
 import { SummaryStats } from "@/components/harvest/summary-stats"
-import { api, type HarvestRecord, type LosersResponse, type Twin } from "@/lib/api"
+import { SwapHistory } from "@/components/harvest/swap-history"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import {
+  api,
+  type HarvestRecord,
+  type LosersResponse,
+  type Twin,
+} from "@/lib/api"
 import { shortAddress } from "@/lib/format"
-import { linkTo, navigate, parseRoute, useHistoryState, usePathname, walletPath } from "@/lib/route"
+import {
+  linkTo,
+  navigate,
+  parseRoute,
+  useHistoryState,
+  usePathname,
+  walletPath,
+} from "@/lib/route"
 
 // The harvest drawer is a history entry of its own, holding which token is sold and into which twin.
 type Trade = { sell: string; twin: Twin }
 const isTrade = (s: unknown): s is Trade => {
   const t = s as Partial<Trade> | null
-  return typeof t?.sell === "string" && typeof t.twin?.mint === "string" && typeof t.twin.correlation === "number"
+  return (
+    typeof t?.sell === "string" &&
+    typeof t.twin?.mint === "string" &&
+    typeof t.twin.correlation === "number"
+  )
 }
 
-type Result = { status: "error"; error: string } | { status: "done"; data: LosersResponse }
+type Result =
+  { status: "error"; error: string } | { status: "done"; data: LosersResponse }
 
 function CopyAddressButton({ address }: { address: string }) {
   const [copied, setCopied] = useState(false)
@@ -41,15 +73,26 @@ function CopyAddressButton({ address }: { address: string }) {
       await navigator.clipboard.writeText(address)
       setCopied(true)
     } catch {
-      toast.add({ title: "Could not copy", description: "Select the address and copy it manually.", type: "error" })
+      toast.add({
+        title: "Could not copy",
+        description: "Select the address and copy it manually.",
+        type: "error",
+      })
     }
   }
   return (
     <>
-      <Button variant="ghost" size="icon-xs" aria-label="Copy address" onClick={copy}>
+      <Button
+        variant="ghost"
+        size="icon-xs"
+        aria-label="Copy address"
+        onClick={copy}
+      >
         {copied ? <CheckIcon className="text-gain" /> : <CopyIcon />}
       </Button>
-      <span role="status" className="sr-only">{copied ? "Address copied" : ""}</span>
+      <span role="status" className="sr-only">
+        {copied ? "Address copied" : ""}
+      </span>
     </>
   )
 }
@@ -103,11 +146,22 @@ export default function App() {
     inFlight.current.add(w)
     api
       .losers(w)
-      .then((data) => setResults((rs) => ({ ...rs, [w]: { status: "done", data } })))
+      .then((data) =>
+        setResults((rs) => ({ ...rs, [w]: { status: "done", data } }))
+      )
       .catch((e: Error) => {
         // A failed refresh keeps the figures already on screen, but says they're out of date.
-        if (refresh) toast.add({ title: "Balances not updated after your harvest", description: e.message, type: "error" })
-        else setResults((rs) => ({ ...rs, [w]: { status: "error", error: e.message } }))
+        if (refresh)
+          toast.add({
+            title: "Balances not updated after your harvest",
+            description: e.message,
+            type: "error",
+          })
+        else
+          setResults((rs) => ({
+            ...rs,
+            [w]: { status: "error", error: e.message },
+          }))
       })
       .finally(() => inFlight.current.delete(w))
   }
@@ -125,21 +179,28 @@ export default function App() {
   // Connecting from the landing page opens that wallet. When the browser reconnects a remembered wallet on page
   // load, replace the entry: otherwise Back would lead to a page that sends you forward again.
   const connected = publicKey?.toBase58()
-  const reconnecting = useRef(window.localStorage.getItem("walletName") !== null)
+  const reconnecting = useRef(
+    window.localStorage.getItem("walletName") !== null
+  )
   useEffect(() => {
     if (!connected) return
     const replace = reconnecting.current
     reconnecting.current = false
-    if (route.page === "landing" && !route.badAddress) analyse(connected, { replace })
+    if (route.page === "landing" && !route.badAddress)
+      analyse(connected, { replace })
   }, [connected]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Name the page, and on navigation move focus to its heading so keyboard and screen reader users land there too.
   const lastPath = useRef(path)
   useEffect(() => {
-    document.title = wallet ? `${shortAddress(wallet)} · Harvest` : "Harvest · realise your Solana losses, keep your exposure"
+    document.title = wallet
+      ? `${shortAddress(wallet)} · Harvest`
+      : "Harvest · realise your Solana losses, keep your exposure"
     if (lastPath.current === path) return
     lastPath.current = path
-    document.querySelector<HTMLElement>("main h1")?.focus({ preventScroll: true })
+    document
+      .querySelector<HTMLElement>("main h1")
+      ?.focus({ preventScroll: true })
   }, [path, wallet])
 
   // Warn before closing the tab with records that have not been downloaded.
@@ -151,16 +212,24 @@ export default function App() {
   }, [exported])
 
   const addRecord = (r: HarvestRecord) => {
-    setRecords((rs) => (rs.some((x) => x.signature === r.signature && x.wallet === r.wallet) ? rs : [...rs, r]))
+    setRecords((rs) =>
+      rs.some((x) => x.signature === r.signature && x.wallet === r.wallet)
+        ? rs
+        : [...rs, r]
+    )
   }
 
   const walletRecords = records.filter((r) => r.wallet === wallet)
 
   // Looked up in the loaded wallet, so a refresh or Forward reopens the drawer with the current balance.
-  const loser = result?.status === "done" ? result.data.losers.find((l) => l.mint === trade?.sell) : undefined
+  const loser =
+    result?.status === "done"
+      ? result.data.losers.find((l) => l.mint === trade?.sell)
+      : undefined
   const drawerOpen = !!(trade && loser)
   useEffect(() => {
-    if (trade && result?.status === "done" && !loser) navigate(path, { replace: true }) // no longer a loss
+    if (trade && result?.status === "done" && !loser)
+      navigate(path, { replace: true }) // no longer a loss
   }, [trade, result, loser, path])
 
   const closing = useRef(false) // history.back() is asynchronous: a second close must not go back twice
@@ -180,28 +249,49 @@ export default function App() {
     setHarvested(null)
   }, [harvested, drawerOpen])
 
-  const step = result?.status === "done" ? (drawerOpen || walletRecords.length ? 2 : 1) : 0
+  const step =
+    result?.status === "done" ? (drawerOpen || walletRecords.length ? 2 : 1) : 0
 
   return (
     <div className="flex min-h-svh flex-col">
       <AppHeader />
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
         {route.page === "landing" ? (
-          <ConnectHero key={route.badAddress} initial={route.badAddress} onAnalyse={analyse} />
+          <ConnectHero
+            key={route.badAddress}
+            initial={route.badAddress}
+            onAnalyse={analyse}
+          />
         ) : (
           <div className="flex flex-col gap-6">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div className="min-w-0">
-                <Button variant="ghost" size="sm" className="mb-2 -ml-2 text-muted-foreground" nativeButton={false} render={<a {...linkTo("/")} />}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="mb-2 -ml-2 text-muted-foreground"
+                  nativeButton={false}
+                  render={<a {...linkTo("/")} />}
+                >
                   <ArrowLeftIcon data-icon="inline-start" />
                   Change wallet
                 </Button>
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                   Wallet
-                  <span className="truncate font-mono text-xs">{route.address}</span>
-                  <CopyAddressButton key={route.address} address={route.address} />
+                  <span className="truncate font-mono text-xs">
+                    {route.address}
+                  </span>
+                  <CopyAddressButton
+                    key={route.address}
+                    address={route.address}
+                  />
                 </div>
-                <h1 tabIndex={-1} className="mt-1 text-2xl outline-none font-semibold tracking-tight sm:text-3xl">Your {new Date().getFullYear()} harvest</h1>
+                <h1
+                  tabIndex={-1}
+                  className="mt-1 text-2xl font-semibold tracking-tight outline-none sm:text-3xl"
+                >
+                  Your {new Date().getFullYear()} harvest
+                </h1>
               </div>
               <Steps current={step} />
             </div>
@@ -213,7 +303,11 @@ export default function App() {
                 <AlertTitle>Could not load this wallet</AlertTitle>
                 <AlertDescription className="flex flex-col items-start gap-2">
                   {result.error}
-                  <Button variant="outline" size="sm" onClick={() => forget(route.address)}>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => forget(route.address)}
+                  >
                     <RefreshCwIcon data-icon="inline-start" />
                     Retry
                   </Button>
@@ -224,34 +318,63 @@ export default function App() {
             {result?.status === "done" && (
               <>
                 <SummaryStats data={result.data} rate={rate} onRate={setRate} />
-                {result.data.losers.length === 0 ? (
-                  <Empty className="border">
-                    <EmptyHeader>
-                      <EmptyMedia variant="icon">
-                        <CircleCheckIcon />
-                      </EmptyMedia>
-                      <EmptyTitle>Nothing to harvest</EmptyTitle>
-                      <EmptyDescription>
-                        No position in this wallet is below its average buy price. Stablecoins and positions under $0.10 are not
-                        counted.
-                      </EmptyDescription>
-                    </EmptyHeader>
-                    <EmptyContent>
-                      <Button variant="outline" onClick={() => navigate("/")}>
-                        Analyse another wallet
-                      </Button>
-                    </EmptyContent>
-                  </Empty>
-                ) : (
-                  <LoserTable key={route.address} losers={result.data.losers} onHarvest={(l, twin) => navigate(path, { state: { sell: l.mint, twin } satisfies Trade })} />
-                )}
-                <HarvestLog
-                  key={"log-" + route.address}
-                  wallet={route.address}
-                  records={walletRecords}
-                  onRecord={addRecord}
-                  onDownloaded={() => setDownloaded((d) => [...d, ...walletRecords])}
-                />
+                <Tabs defaultValue="harvest" className="gap-6">
+                  <TabsList>
+                    <TabsTrigger value="harvest">Harvest</TabsTrigger>
+                    <TabsTrigger value="history">Swap history</TabsTrigger>
+                  </TabsList>
+                  <TabsContent value="harvest" className="flex flex-col gap-6">
+                    {result.data.losers.length === 0 ? (
+                      <Empty className="border">
+                        <EmptyHeader>
+                          <EmptyMedia variant="icon">
+                            <CircleCheckIcon />
+                          </EmptyMedia>
+                          <EmptyTitle>Nothing to harvest</EmptyTitle>
+                          <EmptyDescription>
+                            No position in this wallet is below its average buy
+                            price. Stablecoins and positions under $0.10 are not
+                            counted.
+                          </EmptyDescription>
+                        </EmptyHeader>
+                        <EmptyContent>
+                          <Button
+                            variant="outline"
+                            onClick={() => navigate("/")}
+                          >
+                            Analyse another wallet
+                          </Button>
+                        </EmptyContent>
+                      </Empty>
+                    ) : (
+                      <LoserTable
+                        key={route.address}
+                        losers={result.data.losers}
+                        onHarvest={(l, twin) =>
+                          navigate(path, {
+                            state: { sell: l.mint, twin } satisfies Trade,
+                          })
+                        }
+                      />
+                    )}
+                    <HarvestLog
+                      key={"log-" + route.address}
+                      wallet={route.address}
+                      records={walletRecords}
+                      onRecord={addRecord}
+                      onDownloaded={() =>
+                        setDownloaded((d) => [...d, ...walletRecords])
+                      }
+                    />
+                  </TabsContent>
+                  {/* Kept mounted so switching tabs doesn't throw away a history that took a while to read. */}
+                  <TabsContent value="history" keepMounted>
+                    <SwapHistory
+                      key={"history-" + route.address}
+                      wallet={route.address}
+                    />
+                  </TabsContent>
+                </Tabs>
               </>
             )}
           </div>

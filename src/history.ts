@@ -232,3 +232,31 @@ export function historyPage(wallet: string, year: number, cursor: Cursor | null,
   const c = cursor ?? { stage: "cg" as const, to: yearRange(year, now).end, pages: 0 };
   return c.stage === "cg" ? coingeckoPage(wallet, year, c, now) : rpcPage(wallet, year, c, now);
 }
+
+// ---- Cursor in the URL: opaque to the client, checked before use ----
+
+export const encodeCursor = (c: Cursor) => Buffer.from(JSON.stringify(c)).toString("base64url");
+
+const SIG = /^[1-9A-HJ-NP-Za-km-z]{64,90}$/;
+const MINT = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+const isInt = (v: unknown) => Number.isSafeInteger(v) && (v as number) >= 0;
+const isRow = (r: any) =>
+  r && SIG.test(r.tx_hash) && !Number.isNaN(Date.parse(r.block_timestamp)) && MINT.test(r.from_token_address) && MINT.test(r.to_token_address) &&
+  [r.from_token_amount, r.to_token_amount].every((x) => typeof x === "string" && Number.isFinite(Number(x))) &&
+  [r.price_from_in_usd, r.price_to_in_usd].every((x) => x == null || (typeof x === "string" && x.length < 100));
+
+// Pure: a cursor from `encodeCursor`, or null if it's malformed in any way.
+export function decodeCursor(s: string): Cursor | null {
+  let c: any;
+  try {
+    c = JSON.parse(Buffer.from(s, "base64url").toString("utf8"));
+  } catch {
+    return null;
+  }
+  if (c?.stage === "cg" && isInt(c.to) && isInt(c.pages) && (c.page == null || (typeof c.page === "string" && c.page.length < 1000)) &&
+    (c.carry == null || (Array.isArray(c.carry) && c.carry.length <= 50 && c.carry.every(isRow))))
+    return { stage: "cg", to: c.to, pages: c.pages, ...(c.page && { page: c.page }), ...(c.carry && { carry: c.carry.map(slim) }) };
+  if (c?.stage === "rpc" && isInt(c.scanned) && (c.before == null || SIG.test(c.before)))
+    return { stage: "rpc", scanned: c.scanned, ...(c.before && { before: c.before }) };
+  return null;
+}

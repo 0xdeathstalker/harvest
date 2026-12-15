@@ -51,10 +51,10 @@
 - **Done when:** for a wallet with swaps before CoinGecko's history (**changed** from `FYJh…jVq8`, a bot with 1,000+ transactions every few hours, which only reaches the cap), the swap count per token roughly matches the buy and sell counts in CoinGecko PnL, and every difference is listed with a reason.
 
 ### Phase 4 — the history screen and export
-- [ ] `GET /api/history?wallet=&year=&cursor=`, streaming progress.
-- [ ] A "Swap history" tab on the wallet page (shadcn `Tabs`, `Table`, `Progress`), with a filter by token and a count of unpriced swaps.
-- [ ] CSV: one row per swap with both prices, their source (CoinGecko trade or 1-minute candle), the currency from 013, and a note for missing prices.
-- **Done when:** the user's wallet shows its three real swaps, and the CSV opens in a spreadsheet with correct numbers and no formula warnings.
+- [x] `GET /api/history?wallet=&year=&currency=&cursor=`: one bounded step per request; the client follows `next` and shows progress. **Changed:** no streaming; a validated opaque cursor (`decodeCursor`, tested) works within Vercel's request model. Each swap carries token symbols (`/onchain/networks/solana/tokens/multi`, 30 per call) and the USD rate to the chosen currency at its time (`usdRates`: hourly BTC prices in cached 30-day blocks).
+- [x] A "Swap history" tab on the wallet page (shadcn `Tabs`, added, plus `Table` and `Progress`), with a filter by token, a count of unpriced swaps and of other transactions, a Stop button, and the newest 200 rows on screen. The panel stays mounted, so switching tabs keeps a loaded history. Loading starts on a click, because a long history costs many API calls.
+- [x] CSV (`historyRows` in `web/src/lib/history.ts`, tested): one row per swap with both prices, values in USD and in the currency from 013, the rate, the price source and notes; then one row per transaction that wasn't a swap.
+- **Done when:** the user's wallet shows its swaps (two; its third transaction is the funding transfer), and the CSV has correct numbers, the same number of columns on every row and no cells a spreadsheet would run as a formula.
 
 ### Phase 5 — checks
 - [ ] Spot-check 20 random swaps from a large wallet against Solscan by hand, and record the results here.
@@ -77,3 +77,7 @@
   - USDT 1/2 there, 6/24 here: 30 real USDT ↔ FIRECAT swaps, each priced at about $1 per USDT; CoinGecko PnL doesn't count a stablecoin as sold when it only paid for a token, while the FIRECAT side of the same swaps matches exactly. USDC 1/9 there, 1/8 here.
   - USD1 and JUP: one sale each there, none here. No transaction in the wallet's own signatures moves either token (all 42 skipped ones are one-sided transfers), so these two are unexplained; recorded, not guessed.
   - The user's wallet: 2 swaps from CoinGecko, and the RPC stage finds nothing older (its only other transaction is the funding transfer, newer than the boundary). A cold-cache call of 60 transactions took 29 s, so calls now read 40.
+- 2026-12-15: phase 4 done. `npm test` 32/32, typecheck and build clean; eslint shows only the 3 errors that were there before. Headless Chrome:
+  - User's wallet in EUR at 1440px: 2 swaps in 10.9 s, WIF → PENGU at €0.03 and SOL → WIF at €0.13, both priced from CoinGecko trades at the hourly rate 0.930819. The CSV has 2 rows and the same values.
+  - `RXAL…eTwa` in USD at 390px: 80 swaps, 2 without a price and 42 other transactions, in 28–40 s. Same counts as the server-side run in phase 3. CSV: 123 rows, all with 19 columns, none starting with a formula character. The page is 390px wide once the controls moved under the header and dates drop the year on phones.
+  - The funding transfer of the user's wallet isn't in "other transactions": transfers are only listed for the RPC's range. CoinGecko's trade list has no transfers in it.

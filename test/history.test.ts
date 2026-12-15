@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { coingeckoPage, joinTradeRows, pickSignatures, type TradeRow } from "../src/history.ts";
+import { coingeckoPage, decodeCursor, encodeCursor, joinTradeRows, pickSignatures, type TradeRow } from "../src/history.ts";
 import { WSOL } from "../src/record.ts";
 
 const WIF = "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm";
@@ -63,4 +63,33 @@ test("pickSignatures: skips CoinGecko's range and failures, stops at the year's 
   assert.deepEqual(pickSignatures(sigs, 450, 100, 2, 1000), { picked: ["a", "b"], scanned: 4, last: "b", reached: 300, done: false });
   // scan limit reached before the year's start
   assert.deepEqual(pickSignatures(sigs, 450, 100, 10, 2), { picked: ["a"], scanned: 2, last: "a", reached: 400, done: false });
+});
+
+test("decodeCursor: round-trips both stages, refuses anything malformed", () => {
+  const { tx_hash, block_timestamp, from_token_address, to_token_address, from_token_amount, to_token_amount, price_from_in_usd, price_to_in_usd, is_anomalous } = rows[0];
+  const row = { tx_hash, block_timestamp, from_token_address, to_token_address, from_token_amount, to_token_amount, price_from_in_usd, price_to_in_usd, is_anomalous };
+  const cg = { stage: "cg" as const, to: 1_797_000_000, pages: 3, page: "abc", carry: [row] };
+  assert.deepEqual(decodeCursor(encodeCursor(cg)), cg);
+  assert.deepEqual(decodeCursor(encodeCursor({ ...cg, carry: [rows[0]] })), cg); // fields it doesn't use are dropped
+  const rpcC = { stage: "rpc" as const, scanned: 40, before: rows[0].tx_hash };
+  assert.deepEqual(decodeCursor(encodeCursor(rpcC)), rpcC);
+  assert.equal(decodeCursor("not base64 json"), null);
+  assert.equal(decodeCursor(encodeCursor({ stage: "rpc", scanned: -1 } as any)), null);
+  assert.equal(decodeCursor(encodeCursor({ stage: "rpc", scanned: 1, before: "x" } as any)), null);
+  assert.equal(decodeCursor(encodeCursor({ ...cg, carry: [{ ...rows[0], from_token_amount: "lots" }] })), null);
+});
+
+test("historyRows: values in USD and in the currency at the swap's rate; non-swaps listed", async () => {
+  const { historyRows } = await import("../web/src/lib/history.ts");
+  const leg = (symbol: string, amount: number, priceUsd: number | null) => ({ mint: symbol + "mint", symbol, amount, priceUsd });
+  const swap = { signature: "S1", time: 1_797_280_118, sold: leg("WIF", 2, 0.1), received: leg("PENGU", 100, null), source: "rpc" as const, anomalous: false, fx: { rate: 0.9, timeUtc: 1_797_280_200 } };
+  const [r, skip] = historyRows([swap], ["T1"], "eur");
+  assert.equal(r.sold_value_usd, 0.2);
+  assert.ok(Math.abs((r.sold_value_in_currency as number) - 0.18) < 1e-12);
+  assert.equal(r.received_value_usd, null);
+  assert.equal(r.received_value_in_currency, null);
+  assert.match(r.notes as string, /No CoinGecko price for PENGU/);
+  assert.equal(r.price_source, "CoinGecko 1-minute candle before the swap");
+  assert.deepEqual([skip.signature, skip.type, skip.sold_amount], ["T1", "not a swap", null]);
+  assert.deepEqual(Object.keys(skip), Object.keys(r)); // same columns, so the CSV stays rectangular
 });

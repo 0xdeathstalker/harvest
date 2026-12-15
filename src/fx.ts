@@ -52,3 +52,28 @@ export async function usdTo(currency: string, ts: number): Promise<Rate | null> 
   if (!price?.[currency] || !price.usd) return null;
   return { currency, rate: price[currency] / price.usd, timeUtc: Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) / 1000, source: `${RATE_SOURCE} (daily)` };
 }
+
+// USD to `currency` at many times at once (a swap history), from hourly BTC prices fetched in 30-day
+// blocks, so pages of the same history share cached blocks. Null where no point is within an hour.
+const BLOCK = 30 * 24 * HOUR;
+export async function usdRates(currency: string, times: number[]): Promise<Map<number, Rate | null>> {
+  const out = new Map<number, Rate | null>();
+  if (currency === "usd") {
+    for (const t of times) out.set(t, { currency, rate: 1, timeUtc: t, source: "USD" });
+    return out;
+  }
+  const series = async (cur: string, block: number) => {
+    const from = block * BLOCK - HOUR, to = (block + 1) * BLOCK + HOUR; // over a day and under 90: hourly points
+    const settled = Date.now() / 1000 - to > 2 * HOUR;
+    const json = await cgGet(`/coins/bitcoin/market_chart/range?vs_currency=${cur}&from=${from}&to=${Math.min(to, Math.floor(Date.now() / 1000))}`, settled ? 30 * 24 * HOUR : 300);
+    return (json?.prices ?? []) as [number, number][];
+  };
+  const blocks = [...new Set(times.map((t) => Math.floor(t / BLOCK)))];
+  const data = new Map(await Promise.all(blocks.map(async (b) => [b, await Promise.all([series(currency, b), series("usd", b)])] as const)));
+  for (const t of times) {
+    const [cur, usd] = data.get(Math.floor(t / BLOCK))!;
+    const c = nearest(cur, t), u = nearest(usd, t);
+    out.set(t, c && u && u[1] > 0 ? { currency, rate: c[1] / u[1], timeUtc: Math.round(c[0] / 1000), source: RATE_SOURCE } : null);
+  }
+  return out;
+}

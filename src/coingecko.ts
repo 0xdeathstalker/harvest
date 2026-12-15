@@ -157,3 +157,14 @@ export async function minuteCandlesBefore(mint: string, ts: number, limit = 5): 
   );
   return json.data?.attributes?.ohlcv_list ?? [];
 }
+
+// mint -> symbol, 30 tokens per call. Tokens CoinGecko doesn't know are missing from the map.
+export async function tokenSymbols(mints: string[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const unique = [...new Set(mints)].sort();
+  for (let i = 0; i < unique.length; i += 30) {
+    const json = await cgGet(`/onchain/networks/solana/tokens/multi/${unique.slice(i, i + 30).join(",")}`, DAY);
+    for (const t of json.data ?? []) if (t.attributes?.address && t.attributes.symbol) out.set(t.attributes.address, t.attributes.symbol);
+  }
+  return out;
+}

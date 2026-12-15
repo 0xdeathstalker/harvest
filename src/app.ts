@@ -5,8 +5,9 @@ import { findLosers, findTwins } from "./harvest.ts";
 import { quoteHarvest, buildSwapTx, amountFromPercent, PERCENTS, tokenMarket } from "./swap.ts";
 import { txStatus, getTransaction } from "./solana.ts";
 import { fillFromTx, priceAt, buildRecord, detectSwapMints } from "./record.ts";
-import { minuteCandlesBefore, walletPnl } from "./coingecko.ts";
-import { currencies, usdTo, RATE_SOURCE } from "./fx.ts";
+import { minuteCandlesBefore, tokenSymbols, walletPnl } from "./coingecko.ts";
+import { currencies, usdRates, usdTo, RATE_SOURCE } from "./fx.ts";
+import { decodeCursor, encodeCursor, historyPage, type Leg } from "./history.ts";
 
 const BASE58_ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const COIN_ID = /^[a-z0-9-]{1,100}$/;
@@ -88,6 +89,37 @@ export async function handle(req: IncomingMessage, res: ServerResponse) {
       const rate = await usdTo(currency, ts);
       if (!rate) return send(404, { error: "No rate within a day of that time" });
       return send(200, { ...rate, attribution: "Data by Coingecko API" });
+    }
+
+    // One step of a wallet's swap history for a tax year; follow `next` until it's null (plan 014).
+    if (url.pathname === "/api/history") {
+      const wallet = q.get("wallet") ?? "";
+      const year = Number(q.get("year"));
+      const currency = (q.get("currency") || "usd").toLowerCase();
+      const raw = q.get("cursor");
+      if (!BASE58_ADDRESS.test(wallet)) return send(400, { error: "Invalid Solana address" });
+      if (!Number.isInteger(year) || year < 2020 || year > new Date().getUTCFullYear()) return send(400, { error: "Invalid year" });
+      if (currency !== "usd" && !(await currencies()).some((c) => c.code === currency)) return send(400, { error: "Unsupported currency" });
+      const cursor = raw ? decodeCursor(raw) : null;
+      if (raw && !cursor) return send(400, { error: "Invalid cursor" });
+      const page = await historyPage(wallet, year, cursor);
+      const [symbols, rates] = await Promise.all([
+        tokenSymbols(page.swaps.flatMap((s) => [s.sold.mint, s.received.mint])),
+        usdRates(currency, page.swaps.map((s) => s.time)),
+      ]);
+      const side = (l: Leg) => ({ ...l, symbol: symbols.get(l.mint) ?? null });
+      return send(200, {
+        swaps: page.swaps.map((s) => {
+          const r = rates.get(s.time);
+          return { ...s, sold: side(s.sold), received: side(s.received), fx: r ? { rate: r.rate, timeUtc: r.timeUtc } : null };
+        }),
+        skipped: page.skipped,
+        next: page.next ? encodeCursor(page.next) : null,
+        reachedUtc: page.reachedUtc,
+        note: page.note ?? null,
+        currency,
+        attribution: "Data by Coingecko API",
+      });
     }
 
     if (url.pathname === "/api/twins") {
