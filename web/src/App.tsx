@@ -29,7 +29,8 @@ import { HarvestSheet } from "@/components/harvest/harvest-sheet"
 import { LoserTable } from "@/components/harvest/loser-table"
 import { Steps } from "@/components/harvest/steps"
 import { SummaryStats } from "@/components/harvest/summary-stats"
-import { SwapHistory } from "@/components/harvest/swap-history"
+import { SwapHistory, useSwapHistory } from "@/components/harvest/swap-history"
+import { TaxReport } from "@/components/harvest/tax-report"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   api,
@@ -220,6 +221,7 @@ export default function App() {
   }
 
   const walletRecords = records.filter((r) => r.wallet === wallet)
+  const history = useSwapHistory(wallet ?? "") // shared by the Swap history and Tax report tabs
 
   // Looked up in the loaded wallet, so a refresh or Forward reopens the drawer with the current balance.
   const loser =
@@ -322,6 +324,7 @@ export default function App() {
                   <TabsList>
                     <TabsTrigger value="harvest">Harvest</TabsTrigger>
                     <TabsTrigger value="history">Swap history</TabsTrigger>
+                    <TabsTrigger value="tax">Tax report</TabsTrigger>
                   </TabsList>
                   <TabsContent value="harvest" className="flex flex-col gap-6">
                     {result.data.losers.length === 0 ? (
@@ -367,11 +370,18 @@ export default function App() {
                       }
                     />
                   </TabsContent>
-                  {/* Kept mounted so switching tabs doesn't throw away a history that took a while to read. */}
-                  <TabsContent value="history" keepMounted>
+                  <TabsContent value="history">
                     <SwapHistory
                       key={"history-" + route.address}
                       wallet={route.address}
+                      history={history}
+                    />
+                  </TabsContent>
+                  <TabsContent value="tax">
+                    <TaxReport
+                      wallet={route.address}
+                      history={history}
+                      records={walletRecords}
                     />
                   </TabsContent>
                 </Tabs>

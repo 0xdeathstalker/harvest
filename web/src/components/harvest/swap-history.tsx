@@ -36,14 +36,15 @@ import {
 } from "@/components/ui/table"
 import { api, type HistorySwap } from "@/lib/api"
 import { useCurrency } from "@/lib/currency"
-import { toCsv } from "@/lib/csv"
+import { saveCsv, toCsv } from "@/lib/csv"
 import { amount, money, solscanTx } from "@/lib/format"
 import { historyRows } from "@/lib/history"
 import { TokenAvatar } from "./token-avatar"
 
 const SHOWN = 200 // the table shows the newest swaps; the CSV has them all
 
-type State = {
+export type HistoryState = {
+  wallet: string
   status: "idle" | "loading" | "done" | "stopped" | "error"
   swaps: HistorySwap[]
   skipped: string[]
@@ -52,38 +53,43 @@ type State = {
   note: string | null
   error?: string
 }
+export type History = {
+  s: HistoryState
+  load: () => void
+  stop: () => void
+  year: number
+}
 
-export function SwapHistory({ wallet }: { wallet: string }) {
+// The year's swaps for a wallet, loaded once and shared by the Swap history and Tax report tabs.
+export function useSwapHistory(wallet: string): History {
   const { fx } = useCurrency()
   const year = new Date().getUTCFullYear()
-  const start = Date.UTC(year, 0, 1) / 1000
-  const [s, setS] = useState<State>({
+  const idle = (currency: string): HistoryState => ({
+    wallet,
     status: "idle",
     swaps: [],
     skipped: [],
-    currency: fx.code,
+    currency,
     reachedUtc: null,
     note: null,
   })
-  const [filter, setFilter] = useState("")
-  const stop = useRef(false)
-  useEffect(() => () => void (stop.current = true), []) // leaving the page stops the loop
+  const [state, setS] = useState<HistoryState>(() => idle(fx.code))
+  // Each load is a run; Stop, another wallet or leaving the page starts a new one, and an old loop stops writing.
+  const run = useRef(0)
+  useEffect(() => () => void run.current++, [wallet])
+  const s = state.wallet === wallet ? state : idle(fx.code)
 
   async function load() {
-    stop.current = false
+    const me = ++run.current
+    // Stop moves run on by one: the page in flight still lands, then the loop ends. A newer load moves it further.
+    const live = () => run.current - me <= 1
     const currency = fx.code
-    setS({
-      status: "loading",
-      swaps: [],
-      skipped: [],
-      currency,
-      reachedUtc: null,
-      note: null,
-    })
+    setS({ ...idle(currency), status: "loading" })
     let cursor: string | null = null
     try {
       do {
         const page = await api.history(wallet, year, currency, cursor)
+        if (!live()) return
         cursor = page.next
         setS((p) => ({
           ...p,
@@ -92,14 +98,29 @@ export function SwapHistory({ wallet }: { wallet: string }) {
           reachedUtc: page.reachedUtc,
           note: page.note,
         }))
-      } while (cursor && !stop.current)
-      setS((p) => ({ ...p, status: cursor ? "stopped" : "done" }))
+      } while (cursor && run.current === me)
+      if (live()) setS((p) => ({ ...p, status: cursor ? "stopped" : "done" }))
     } catch (e) {
-      setS((p) => ({ ...p, status: "error", error: (e as Error).message }))
+      if (live())
+        setS((p) => ({ ...p, status: "error", error: (e as Error).message }))
     }
   }
+  return { s, load, stop: () => void run.current++, year }
+}
 
-  const now = Date.now() / 1000
+export function SwapHistory({
+  wallet,
+  history,
+}: {
+  wallet: string
+  history: History
+}) {
+  const { fx } = useCurrency()
+  const { s, load, year } = history
+  const start = Date.UTC(year, 0, 1) / 1000
+  const [filter, setFilter] = useState("")
+
+  const now = Math.max(s.reachedUtc ?? 0, Date.UTC(year, 11, 31) / 1000) // progress runs from the year's end back to its start
   const progress =
     s.reachedUtc == null
       ? 0
@@ -129,11 +150,7 @@ export function SwapHistory({ wallet }: { wallet: string }) {
       wallet,
       generatedAt: new Date().toISOString(),
     })
-    const a = document.createElement("a")
-    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }))
-    a.download = `harvest-swaps-${year}-${wallet.slice(0, 4)}.csv`
-    a.click()
-    URL.revokeObjectURL(a.href)
+    saveCsv(`harvest-swaps-${year}-${wallet.slice(0, 4)}.csv`, csv)
   }
 
   if (s.status === "idle")
@@ -184,7 +201,7 @@ export function SwapHistory({ wallet }: { wallet: string }) {
             </InputGroupAddon>
           </InputGroup>
           {busy ? (
-            <Button variant="outline" onClick={() => (stop.current = true)}>
+            <Button variant="outline" onClick={history.stop}>
               <SquareIcon data-icon="inline-start" />
               Stop
             </Button>

@@ -64,3 +64,26 @@ test("averageCost: pooled cost of the year's buys; matched quantity equals quant
   assert.equal(rows.length, 1);
   near(rows[0].cost, 15 * 2); near(rows[0].gain, 0); // average $2
 });
+
+import { form8949Rows, recordSwap, PROFILES } from "../web/src/lib/lots.ts";
+
+test("taxEvents(usd): a US report values swaps in dollars whatever currency they were loaded in", () => {
+  const [d] = taxEvents([swap("x", 1, leg("A", 2, 3), leg("B", 1, 6), 0.9)], true);
+  near(d.value, 6);
+});
+
+test("recordSwap: a session harvest record becomes a swap the report can match", () => {
+  const s = recordSwap({ date_utc: "2026-12-14T20:28:38.000Z", signature: "S", sold_mint: "W", sold_symbol: "WIF", sold_amount: 1, sold_price_usd_coingecko: 0.1, received_mint: "P", received_symbol: "PENGU", received_amount: 30, received_price_usd_coingecko: 0.003, fx_rate_usd_to_currency: null, fx_rate_time_utc: null } as never);
+  assert.deepEqual([s.time, s.sold.mint, s.received.amount, s.fx], [Date.UTC(2026, 11, 14, 20, 28, 38) / 1000, "W", 30, null]);
+});
+
+test("form8949Rows: US dates, cents, the right part, unknowns left blank", () => {
+  const rows = fifo(taxEvents([
+    swap("b", T0, leg("USDC", 10, 1), leg("WIF", 10, 1)),
+    swap("s", T0 + 400 * DAY, leg("WIF", 12, 1.234567), leg("USDC", 14.814804, 1)),
+  ], true)).filter((r) => r.mint === "WIF");
+  const [long, unknown] = form8949Rows(rows);
+  assert.deepEqual(Object.values(long), ["II (long-term)", "10 WIF", "03/10/2025", "04/14/2026", 12.35, 10, 2.35]);
+  assert.deepEqual(Object.values(unknown), ["Unknown", "2 WIF", null, "04/14/2026", 2.47, null, null]);
+  assert.equal(PROFILES.us.match, fifo);
+});

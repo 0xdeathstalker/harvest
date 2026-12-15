@@ -35,14 +35,15 @@
 - **Changed:** checked on `RXAL…eTwa` instead. Its whole history is in 2026, so the year's swaps are all its buys. `FYJh…jVq8` stops at 014's bot cap. "To the cent" can't hold for swaps from before 17 Nov 2026: they're priced from the 1-minute candle before the swap, not the trade price. The check became: amounts match, prices agree within what the candles explain.
 
 ### Phase 3 — report screen and exports
-- [ ] "Tax report" tab: year, method, currency; totals for gains, losses, net, short and long term; a table of disposals; a list of open issues (unknown costs, unpriced swaps, anomalous trades) that must be resolved first.
-- [ ] Harvests from the current session show in the report immediately.
-- [ ] Exports:
+- [x] "Tax report" tab (`tax-report.tsx`). **Changed:** the year is the current one, and method and currency come from the US profile (FIFO, USD), so there's nothing to pick yet. It shows totals for gains, losses, net, short and long term; a table of disposals; a list of open issues (unknown costs, unpriced swaps, anomalous trades) that must be resolved first.
+- [x] Harvests from the current session show in the report immediately (`recordSwap`; ones already in the loaded history aren't counted twice). The Swap history and Tax report tabs share one load (`useSwapHistory`).
+- [x] Exports:
   - a detailed CSV with one row per matched disposal and links to each transaction
-  - a common tax-software import format; choose one, and test that the software accepts it
-  - a printable summary (browser print to PDF, no new dependency)
-- [ ] Every export carries "Estimate, not tax advice. Check your jurisdiction." until the open-issues list is empty, and says which method and profile were used.
+  - a common tax-software import format. **Changed:** the columns of IRS Form 8949, (a)–(e) and (h), with its part (I short-term, II long-term). These are the IRS's own columns, not one vendor's. Testing an import into tax software needs an account there, so it's still open (see Risks)
+  - a printable summary (browser print to PDF, no new dependency): print CSS shows only the report, dark on white
+- [x] Every export carries "Estimate, not tax advice. Check your jurisdiction." until the open-issues list is empty, and says which method and profile were used.
 - **Done when:** the CSV imports without errors into the chosen tax software, and the totals there match Harvest's.
+- **Changed check:** the exported totals match the screen's, every row has the same columns, and the print view shows only the report. The import into tax software is open until the user picks one they have an account with.
 
 ### Phase 4 — the user's other wallets
 - [ ] The user can add more of their own addresses. Transfers between them move lots instead of creating unknown costs.
@@ -55,6 +56,7 @@
 - **Done when:** the review is recorded in this plan's log.
 
 ## Risks / open questions
+- No tax software import has been tested yet (phase 3). Form 8949 columns are the IRS's own; a vendor format (TurboTax, Koinly and others) can be added once one is chosen and tested.
 - "Ready for filing" is a strong claim. Without phase 5, the report stays labelled an estimate.
 - Unknown costs from transfers can dominate a wallet's figures. The screen must make them obvious and easy to fix.
 - Which country to support first is the user's decision.
@@ -67,3 +69,4 @@
   - Price: STONK 0.00%, MEW −0.07%, FIRECAT −0.32%, HIGGS +0.86%, AI +3.56%. AI was bought before 17 Nov, so it's priced from candles.
   - SOL and USDT differ because CoinGecko counts routing hops (see 014).
   - Net for the year: FIFO −$404.67, average cost −$404.35. Gains and losses split differently ($289.66 / −$694.33 vs $199.53 / −$603.88), which is where the order of purchases matters. 26 rows have an unknown cost: tokens that came in by transfer.
+- 2026-12-15: phase 3 done. `npm test` 42/42 (USD valuation, session records, Form 8949 dates, cents and parts). Headless Chrome on `RXAL…eTwa` (display currency EUR; the report stays in USD as the profile requires): 132 disposals, short-term −$404.67, gains +$289.66, net −$404.67, the same as phase 2's server-side run. Open issues: unknown cost for USDC, SOL and USDT (26 rows). The Form 8949 CSV has 132 rows, all with 7 columns, and sums to −$404.70 across the 106 rows with a known gain: rows rounded to the cent, as the form is filled in. Switching to Swap history afterwards showed the same load (80 swaps). The user's wallet at 390px: 2 disposals, the SOL one with unknown cost, page 390px wide. The print view shows only the report, dark on white, with no buttons.

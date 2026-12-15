@@ -112,8 +112,11 @@ test("csv: quoting, formula-injection guard, header lines", () => {
   const lines = out.trimEnd().split("\r\n");
   assert.equal(lines[0], "# Estimate, not tax advice. Check your jurisdiction.");
   assert.equal(lines[1], "# Data by Coingecko API");
-  assert.equal(lines[5], '"a","b"');
-  assert.equal(lines[6], '1,"x"');
+  assert.equal(lines[4], '"a","b"'); // no currency note: no *_in_currency column
+  assert.equal(lines[5], '1,"x"');
+  const cur = toCsv([{ v_in_currency: 1 }], { wallet: W, generatedAt: "x", notes: ["Method: FIFO"] }).split("\r\n");
+  assert.match(cur[2], /in_currency columns/);
+  assert.equal(cur[3], "# Method: FIFO");
 });
 
 // Shape of a real mainnet swap (UQ1j5sCp…, 14 Dec 2026): MEFN for USDC, plus a 3,830-lamport tip on top of the fee.

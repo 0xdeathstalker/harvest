@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { fetchRecord, type HarvestRecord } from "@/lib/api"
-import { toCsv } from "@/lib/csv"
+import { saveCsv, toCsv } from "@/lib/csv"
 import { amount, money, recordMoney, solscanTx, usd } from "@/lib/format"
 import { useCurrency } from "@/lib/currency"
 import { useIsMobile } from "@/lib/use-is-mobile"
@@ -20,12 +20,7 @@ const SIGNATURE = /^[1-9A-HJ-NP-Za-km-z]{64,90}$/
 
 export function downloadCsv(records: HarvestRecord[]) {
   const wallet = records[0].wallet
-  const csv = toCsv(records, { wallet, generatedAt: new Date().toISOString() })
-  const a = document.createElement("a")
-  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }))
-  a.download = `harvest-${wallet.slice(0, 4)}-${new Date().toISOString().slice(0, 10)}.csv`
-  a.click()
-  URL.revokeObjectURL(a.href)
+  saveCsv(`harvest-${wallet.slice(0, 4)}-${new Date().toISOString().slice(0, 10)}.csv`, toCsv(records, { wallet, generatedAt: new Date().toISOString() }))
 }
 
 function AddPastSwap({ wallet, onRecord }: { wallet: string; onRecord: (r: HarvestRecord) => void }) {

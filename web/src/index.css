@@ -151,3 +151,12 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Printing the tax report (plan 015): only the report, dark text on white, whatever the theme. */
+@media print {
+  html, body { background: white !important; }
+  body * { visibility: hidden; }
+  #tax-report, #tax-report * { visibility: visible; color: black !important; background: transparent !important; border-color: #ccc !important; }
+  #tax-report { position: absolute; inset: 0 auto auto 0; width: 100%; }
+  #tax-report .print-hidden { display: none !important; }
+}
