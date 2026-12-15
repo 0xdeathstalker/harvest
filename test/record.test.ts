@@ -149,3 +149,15 @@ test("detectSwapMints: SOL received is a real leg, never a tip; dust beside it m
   });
   assert.equal(detectSwapMints(big, W), null);
 });
+
+import { movesFromTx } from "../src/history.ts";
+// Shape of the user's real funding transfer (JzHTTD7w…, 14 Dec 2026): 0.005 SOL from one of their wallets to another.
+test("movesFromTx: a transfer between the user's wallets is a move of the amount received; a swap moves nothing", () => {
+  const B = "B0b1111111111111111111111111111111111111111";
+  const t = tx({ preBalances: [1_000_000_000, 0], postBalances: [1_000_000_000 - 5_000 - 5_000_000, 5_000_000], preTokenBalances: [], postTokenBalances: [] }, [{ pubkey: B }, { pubkey: W }]);
+  assert.deepEqual(movesFromTx(t, [W, B], "S"), [{ signature: "S", time: 1_797_000_030, mint: WSOL, amount: 0.005, from: B, to: W }]);
+  assert.deepEqual(movesFromTx(t, [W], "S"), []); // only one of the wallets: nothing between them
+  assert.deepEqual(movesFromTx({ ...t, meta: { ...t.meta, err: { x: 1 } } }, [W, B], "S"), []); // failed
+  const swap = tx({ preBalances: [1_000_000_000], postBalances: [1_000_000_000 - 5_000 - 100_000_000], preTokenBalances: [bal(1, PNUT, "0")], postTokenBalances: [bal(1, PNUT, "50")] });
+  assert.deepEqual(movesFromTx(swap, [W, B], "X"), []);
+});

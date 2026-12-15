@@ -139,15 +139,17 @@ Node 22.18+ runs `.ts` directly (type stripping). Use only erasable TS syntax (n
   - `GET /api/fill?signature=&wallet=[&inMint=&outMint=]`: harvest record from the confirmed tx
   - `GET /api/fx[?currency=&ts=]`: fiat currencies with live rates per USD, or the USD rate at a past time (`src/fx.ts`, BTC-implied)
   - `GET /api/history?wallet=&year=&currency=[&cursor=]`: one step of the swap history; follow `next` until null
+  - `GET /api/transfers?wallets=a,b[,…]&year=`: moves between the user's own wallets (`transfersBetween`, `movesFromTx` in `src/history.ts`)
 - `web/src/lib/`:
   - `api.ts`: typed API client plus confirmation and record polling
   - `format.ts`: money, price and amount formatting
   - `csv.ts`: CSV serializer, also tested from `test/record.test.ts`
   - `history.ts`: CSV rows for the swap history, tested from `test/history.test.ts`
+  - `lots.ts` (pure, plan 015): `taxEvents`, `fifo` (per wallet, with moves), `averageCost`, `totals`, the US profile (`PROFILES`), Form 8949 and detailed CSV rows; tested from `test/lots.test.ts`
   - `currency.tsx`: display currency (`useCurrency`, `useMoney`)
   - `route.ts`: `/` and `/w/<address>` over the History API (no router library). `parseRoute` is pure and tested from `test/route.test.ts`; the harvest drawer is history state on the wallet page; `holdPage` blocks Back and tab close during a swap
 - `web/src/components/harvest/`: screens
-  - `connect-hero`, `summary-stats`, `loser-table` (with twins), `swap-history` (its own tab)
+  - `connect-hero`, `summary-stats`, `loser-table` (with twins), `swap-history` (its own tab; `useSwapHistory` loads once for it and the report), `tax-report` (FIFO report, exports, the user's other wallets)
   - `harvest-sheet` (quote, guardrails, signing)
   - `harvest-log`, `wallet-button`, `app-header`, `steps`
 - `web/src/components/ui/`: shadcn components. Edit their variants, not their call sites, for styling.

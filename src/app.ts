@@ -7,7 +7,7 @@ import { txStatus, getTransaction } from "./solana.ts";
 import { fillFromTx, priceAt, buildRecord, detectSwapMints } from "./record.ts";
 import { minuteCandlesBefore, tokenSymbols, walletPnl } from "./coingecko.ts";
 import { currencies, usdRates, usdTo, RATE_SOURCE } from "./fx.ts";
-import { decodeCursor, encodeCursor, historyPage, type Leg } from "./history.ts";
+import { decodeCursor, encodeCursor, historyPage, transfersBetween, type Leg } from "./history.ts";
 
 const BASE58_ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const COIN_ID = /^[a-z0-9-]{1,100}$/;
@@ -92,6 +92,14 @@ export async function handle(req: IncomingMessage, res: ServerResponse) {
     }
 
     // One step of a wallet's swap history for a tax year; follow `next` until it's null (plan 014).
+    if (url.pathname === "/api/transfers") {
+      const wallets = [...new Set((q.get("wallets") ?? "").split(",").filter(Boolean))];
+      const year = Number(q.get("year"));
+      if (wallets.length < 2 || wallets.length > 5 || !wallets.every((w) => BASE58_ADDRESS.test(w))) return send(400, { error: "Give 2 to 5 Solana addresses" });
+      if (!Number.isInteger(year) || year < 2020 || year > new Date().getUTCFullYear()) return send(400, { error: "Invalid year" });
+      return send(200, await transfersBetween(wallets, year));
+    }
+
     if (url.pathname === "/api/history") {
       const wallet = q.get("wallet") ?? "";
       const year = Number(q.get("year"));

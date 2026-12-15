@@ -87,3 +87,26 @@ test("form8949Rows: US dates, cents, the right part, unknowns left blank", () =>
   assert.deepEqual(Object.values(unknown), ["Unknown", "2 WIF", null, "04/14/2026", 2.47, null, null]);
   assert.equal(PROFILES.us.match, fifo);
 });
+
+import { moveEvent, mergeEvents } from "../web/src/lib/lots.ts";
+test("fifo with moves: a transfer between the user's wallets keeps the purchase cost and date", () => {
+  const A = taxEvents([swap("buy", T0, leg("USDC", 50, 1), leg("SOL", 0.5, 100))], true, "A"); // A buys 0.5 SOL for $50
+  const move = moveEvent({ signature: "mv", time: T0 + DAY, mint: "SOL", amount: 0.2, from: "A", to: "B" });
+  const B = taxEvents([swap("sell", T0 + 400 * DAY, leg("SOL", 0.3, 150), leg("USDC", 45, 1))], true, "B"); // B sells 0.3
+  const rows = fifo(mergeEvents(A, [move], B)).filter((r) => r.mint === "SOL");
+  // 0.2 came from A's purchase: its cost ($40) and date (long term); 0.1 has no known origin.
+  assert.deepEqual(rows.map((r) => [r.wallet, r.lot?.signature ?? null, +r.amount.toFixed(9), r.term]), [["B", "buy", 0.2, "long"], ["B", null, 0.1, "unknown"]]);
+  near(rows[0].cost, 20); near(rows[0].proceeds, 30); near(rows[0].gain, 10);
+  // Without the move, B's whole sale would be unknown; with it, A keeps only the rest of its lot.
+  const left = fifo(mergeEvents(A, [move], taxEvents([swap("s2", T0 + 2 * DAY, leg("SOL", 0.3, 100), leg("USDC", 30, 1))], true, "A"))).filter((r) => r.mint === "SOL");
+  assert.deepEqual(left.map((r) => [r.lot?.signature ?? null, +r.amount.toFixed(9)]), [["buy", 0.3]]);
+});
+test("fifo: received lots slot in by acquisition date; unknown ones first", () => {
+  const evs = mergeEvents(
+    taxEvents([swap("a1", T0, leg("USDC", 1, 1), leg("X", 1, 1))], true, "A"),
+    taxEvents([swap("b1", T0 + DAY, leg("USDC", 2, 1), leg("X", 1, 2))], true, "B"),
+    [moveEvent({ signature: "m", time: T0 + 2 * DAY, mint: "X", amount: 1, from: "A", to: "B" })],
+    taxEvents([swap("s", T0 + 3 * DAY, leg("X", 2, 5), leg("USDC", 10, 1))], true, "B"),
+  );
+  assert.deepEqual(fifo(evs).filter((r) => r.mint === "X").map((r) => r.lot?.signature), ["a1", "b1"]); // a1 is older, so first
+});

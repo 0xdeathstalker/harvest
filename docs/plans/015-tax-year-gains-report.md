@@ -46,12 +46,12 @@
 - **Changed check:** the exported totals match the screen's, every row has the same columns, and the print view shows only the report. The import into tax software is open until the user picks one they have an account with.
 
 ### Phase 4 — the user's other wallets
-- [ ] The user can add more of their own addresses. Transfers between them move lots instead of creating unknown costs.
-- [ ] Addresses stay in the browser, like records do today.
+- [x] The user can add up to 4 more of their own addresses. Transfers between them move lots instead of creating unknown costs. `GET /api/transfers?wallets=&year=` lists each wallet's signatures for the year and reads only the transactions found in two lists (`movesFromTx`, tested). `fifo` keeps a queue per wallet, since basis is tracked per wallet. A move takes the oldest lots across, slotted in by acquisition date (tested).
+- [x] Addresses stay in the browser, like records do today (`harvest.ownWallets` in localStorage).
 - **Done when:** a transfer between two of the user's wallets keeps the original purchase cost and date.
 
 ### Phase 5 — review
-- [ ] Have someone with tax knowledge in the first profile's country review the method, the profile and a sample report.
+- [ ] **Waiting on the user:** have someone with tax knowledge in the first profile's country review the method, the profile and a sample report.
 - [ ] Only after that, change the wording from "estimate" to "report", for that profile only.
 - **Done when:** the review is recorded in this plan's log.
 
@@ -70,3 +70,4 @@
   - SOL and USDT differ because CoinGecko counts routing hops (see 014).
   - Net for the year: FIFO −$404.67, average cost −$404.35. Gains and losses split differently ($289.66 / −$694.33 vs $199.53 / −$603.88), which is where the order of purchases matters. 26 rows have an unknown cost: tokens that came in by transfer.
 - 2026-12-15: phase 3 done. `npm test` 42/42 (USD valuation, session records, Form 8949 dates, cents and parts). Headless Chrome on `RXAL…eTwa` (display currency EUR; the report stays in USD as the profile requires): 132 disposals, short-term −$404.67, gains +$289.66, net −$404.67, the same as phase 2's server-side run. Open issues: unknown cost for USDC, SOL and USDT (26 rows). The Form 8949 CSV has 132 rows, all with 7 columns, and sums to −$404.70 across the 106 rows with a known gain: rows rounded to the cent, as the form is filled in. Switching to Swap history afterwards showed the same load (80 swaps). The user's wallet at 390px: 2 disposals, the SOL one with unknown cost, page 390px wide. The print view shows only the report, dark on white, with no buttons.
+- 2026-12-15: phase 4 done. `npm test` 45/45. Live: the user's wallet was funded with 0.005 SOL by `9E2P…nhqj` (19 transactions; it bought SOL the same day). `/api/transfers` found that one move in 1.3 s and rejects one wallet or a bad address. In the browser, before adding `9E2P…` the 0.0025 SOL disposal had an unknown cost. After adding it, the disposal is matched to two of `9E2P…`'s own SOL purchase lots (0.001523 and 0.000977 SOL) with their costs and dates. The report reads "2 wallets, 1 transfer between them", and the address is saved in the browser. Phase 5 needs a human reviewer, so the plan stays in progress until then.

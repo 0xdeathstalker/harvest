@@ -31,7 +31,11 @@ export type Twin = {
   poolTraders24h: number
 }
 
-export type TwinsResponse = { categories: string[]; twins: Twin[]; note: string | null }
+export type TwinsResponse = {
+  categories: string[]
+  twins: Twin[]
+  note: string | null
+}
 
 export type Safety = {
   mintAuthority: string
@@ -44,8 +48,21 @@ export type Verdict = "ok" | "warn" | "block"
 
 export type Quote = {
   quote: unknown // raw Jupiter quote, sent back unchanged to /api/swap-tx
-  in: { mint: string; symbol: string; amount: number; valueUsd: number; priceUsd: number }
-  out: { mint: string; symbol: string; amount: number; valueUsd: number; priceUsd: number; safety: Safety }
+  in: {
+    mint: string
+    symbol: string
+    amount: number
+    valueUsd: number
+    priceUsd: number
+  }
+  out: {
+    mint: string
+    symbol: string
+    amount: number
+    valueUsd: number
+    priceUsd: number
+    safety: Safety
+  }
   minOutAmount: number
   priceImpactPct: number
   route: string[]
@@ -86,7 +103,12 @@ export type HarvestRecord = {
   notes: string
 }
 
-export type HistoryLeg = { mint: string; symbol: string | null; amount: number; priceUsd: number | null }
+export type HistoryLeg = {
+  mint: string
+  symbol: string | null
+  amount: number
+  priceUsd: number | null
+}
 export type HistorySwap = {
   signature: string
   time: number
@@ -96,9 +118,30 @@ export type HistorySwap = {
   anomalous: boolean
   fx: { rate: number; timeUtc: number } | null
 }
-export type HistoryResponse = { swaps: HistorySwap[]; skipped: string[]; next: string | null; reachedUtc: number; note: string | null; currency: string }
+export type HistoryResponse = {
+  swaps: HistorySwap[]
+  skipped: string[]
+  next: string | null
+  reachedUtc: number
+  note: string | null
+  currency: string
+}
 
-export type Currency = { code: string; name: string; unit: string; perUsd: number }
+export type Move = {
+  signature: string
+  time: number
+  mint: string
+  amount: number
+  from: string
+  to: string
+}
+
+export type Currency = {
+  code: string
+  name: string
+  unit: string
+  perUsd: number
+}
 export type FxResponse = { currencies: Currency[]; source: string }
 
 export class ApiError extends Error {
@@ -112,52 +155,97 @@ export class ApiError extends Error {
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, init)
   // Sent by Vercel's firewall, not our server, so the body isn't ours to read.
-  if (res.status === 429) throw new ApiError(429, "Too many requests. Try again in a minute.")
+  if (res.status === 429)
+    throw new ApiError(429, "Too many requests. Try again in a minute.")
   const body = await res.json().catch(() => ({
-    error: res.status === 502 ? "Harvest API server is not reachable" : `Server returned ${res.status}`,
+    error:
+      res.status === 502
+        ? "Harvest API server is not reachable"
+        : `Server returned ${res.status}`,
   }))
-  if (!res.ok) throw new ApiError(res.status, body.error ?? `Request failed (${res.status})`)
+  if (!res.ok)
+    throw new ApiError(
+      res.status,
+      body.error ?? `Request failed (${res.status})`
+    )
   return body as T
 }
 
-const qs = (params: Record<string, string>) => new URLSearchParams(params).toString()
+const qs = (params: Record<string, string>) =>
+  new URLSearchParams(params).toString()
 
 export const api = {
-  losers: (wallet: string) => call<LosersResponse>(`/api/losers?${qs({ wallet })}`),
+  losers: (wallet: string) =>
+    call<LosersResponse>(`/api/losers?${qs({ wallet })}`),
   twins: (mint: string, coinId: string | null) =>
     call<TwinsResponse>(`/api/twins?${qs({ mint, coinId: coinId ?? "" })}`),
-  quote: (inputMint: string, outputMint: string, balanceRaw: string, percent: number) =>
-    call<Quote>(`/api/quote?${qs({ inputMint, outputMint, balanceRaw, percent: String(percent) })}`),
+  quote: (
+    inputMint: string,
+    outputMint: string,
+    balanceRaw: string,
+    percent: number
+  ) =>
+    call<Quote>(
+      `/api/quote?${qs({ inputMint, outputMint, balanceRaw, percent: String(percent) })}`
+    ),
   swapTx: (quote: unknown, userPublicKey: string) =>
     call<{ swapTransaction: string }>("/api/swap-tx", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ quote, userPublicKey }),
     }),
-  txStatus: (signature: string) => call<TxStatus>(`/api/tx-status?${qs({ signature })}`),
-  fill: (signature: string, wallet: string, currency: string, mints?: { inMint: string; outMint: string }) =>
-    call<{ record: HarvestRecord }>(`/api/fill?${qs({ signature, wallet, currency, ...(mints ?? {}) })}`),
+  txStatus: (signature: string) =>
+    call<TxStatus>(`/api/tx-status?${qs({ signature })}`),
+  fill: (
+    signature: string,
+    wallet: string,
+    currency: string,
+    mints?: { inMint: string; outMint: string }
+  ) =>
+    call<{ record: HarvestRecord }>(
+      `/api/fill?${qs({ signature, wallet, currency, ...(mints ?? {}) })}`
+    ),
   fx: () => call<FxResponse>("/api/fx"),
-  history: (wallet: string, year: number, currency: string, cursor: string | null) =>
-    call<HistoryResponse>(`/api/history?${qs({ wallet, year: String(year), currency, ...(cursor ? { cursor } : {}) })}`),
+  transfers: (wallets: string[], year: number) =>
+    call<{ moves: Move[]; note: string | null }>(
+      `/api/transfers?${qs({ wallets: wallets.join(","), year: String(year) })}`
+    ),
+  history: (
+    wallet: string,
+    year: number,
+    currency: string,
+    cursor: string | null
+  ) =>
+    call<HistoryResponse>(
+      `/api/history?${qs({ wallet, year: String(year), currency, ...(cursor ? { cursor } : {}) })}`
+    ),
 }
 
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 // Poll until confirmed or failed; "pending" after ~90s means the caller should tell the user to check Solscan.
-export async function waitForConfirmation(signature: string, onStatus?: (s: TxStatus) => void): Promise<TxStatus> {
+export async function waitForConfirmation(
+  signature: string,
+  onStatus?: (s: TxStatus) => void
+): Promise<TxStatus> {
   for (let i = 0; i < 45; i++) {
     // The swap is already sent, so a failed status check only means "don't know yet": keep polling.
     const s = await api.txStatus(signature).catch(() => null)
     if (s) onStatus?.(s)
-    if (s && (s.failed || s.status === "confirmed" || s.status === "finalized")) return s
+    if (s && (s.failed || s.status === "confirmed" || s.status === "finalized"))
+      return s
     await sleep(2000)
   }
   return { status: "pending", failed: false, error: null }
 }
 
 // The RPC may not have a just-confirmed tx for a few seconds (409): retry for up to 60s.
-export async function fetchRecord(signature: string, wallet: string, currency: string, mints?: { inMint: string; outMint: string }) {
+export async function fetchRecord(
+  signature: string,
+  wallet: string,
+  currency: string,
+  mints?: { inMint: string; outMint: string }
+) {
   for (let i = 0; i < 12; i++) {
     try {
       return (await api.fill(signature, wallet, currency, mints)).record

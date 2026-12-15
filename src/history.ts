@@ -1,7 +1,7 @@
 // Every swap in a wallet's history, priced at its own time (plan 014).
 // Two sources give the same shape: CoinGecko's wallet trades for recent swaps, the Solana RPC for older ones.
 
-import { detectSwapMints, fillFromTx, priceAt } from "./record.ts";
+import { balanceDeltas, detectSwapMints, fillFromTx, priceAt } from "./record.ts";
 import { cgGet, minuteCandlesBefore } from "./coingecko.ts";
 import { rpc, rpcBatch } from "./solana.ts";
 
@@ -259,4 +259,59 @@ export function decodeCursor(s: string): Cursor | null {
   if (c?.stage === "rpc" && isInt(c.scanned) && (c.before == null || SIG.test(c.before)))
     return { stage: "rpc", scanned: c.scanned, ...(c.before && { before: c.before }) };
   return null;
+}
+
+// ---- Transfers between the user's own wallets (plan 015 phase 4) ----
+export type Move = { signature: string; time: number; mint: string; amount: number; from: string; to: string };
+
+// Pure: what one transaction moved between the given wallets. A mint that left exactly one of them and
+// reached exactly one other is a move of the amount received (the sender's change also includes the fee).
+// Swaps and failed transactions move nothing.
+export function movesFromTx(tx: any, wallets: string[], signature: string): Move[] {
+  if (!tx || tx.meta?.err || tx.blockTime == null) return [];
+  if (wallets.some((w) => detectSwapMints(tx, w))) return [];
+  const deltas = wallets.map((w) => balanceDeltas(tx, w));
+  const mints = new Set(deltas.flatMap((d) => [...d.keys()]));
+  const out: Move[] = [];
+  for (const mint of mints) {
+    const from = wallets.filter((_, i) => (deltas[i].get(mint) ?? 0) < 0);
+    const to = wallets.filter((_, i) => (deltas[i].get(mint) ?? 0) > 0);
+    if (from.length === 1 && to.length === 1)
+      out.push({ signature, time: tx.blockTime, mint, amount: deltas[wallets.indexOf(to[0])].get(mint)!, from: from[0], to: to[0] });
+  }
+  return out;
+}
+
+export const MAX_TRANSFER_SIGS = 10_000; // per wallet; busier wallets get a note
+export const MAX_SHARED_TXS = 200;
+
+// The year's moves between the wallets: only transactions that appear in two wallets' signature lists are read.
+export async function transfersBetween(wallets: string[], year: number, now = Date.now() / 1000): Promise<{ moves: Move[]; note: string | null }> {
+  const { start, end } = yearRange(year, now);
+  const notes: string[] = [];
+  const seen = new Map<string, number>(); // signature -> how many of the wallets it touches
+  for (const w of wallets) {
+    let before: string | undefined, n = 0;
+    while (n < MAX_TRANSFER_SIGS) {
+      const sigs: Sig[] = await rpc("getSignaturesForAddress", [w, { limit: 1000, ...(before && { before }) }]);
+      if (!sigs.length) break;
+      for (const s of sigs) if (!s.err && s.blockTime != null && s.blockTime >= start && s.blockTime <= end) seen.set(s.signature, (seen.get(s.signature) ?? 0) + 1);
+      n += sigs.length;
+      before = sigs.at(-1)!.signature;
+      if ((sigs.at(-1)!.blockTime ?? 0) < start || sigs.length < 1000) break;
+    }
+    if (n >= MAX_TRANSFER_SIGS) notes.push(`${w.slice(0, 4)}… has over ${MAX_TRANSFER_SIGS.toLocaleString("en-US")} transactions; only the newest were checked.`);
+  }
+  let shared = [...seen].filter(([, k]) => k > 1).map(([s]) => s);
+  if (shared.length > MAX_SHARED_TXS) {
+    notes.push(`${shared.length} transactions touch two of these wallets; the newest ${MAX_SHARED_TXS} were read.`);
+    shared = shared.slice(0, MAX_SHARED_TXS);
+  }
+  const moves: Move[] = [];
+  for (let i = 0; i < shared.length; i += 20) {
+    const batch = shared.slice(i, i + 20);
+    const txs = await rpcBatch(batch.map((s) => ({ method: "getTransaction", params: [s, { encoding: "jsonParsed", maxSupportedTransactionVersion: 1 }] })));
+    batch.forEach((s, j) => moves.push(...movesFromTx(txs[j], wallets, s)));
+  }
+  return { moves: moves.sort((a, b) => a.time - b.time), note: notes.join(" ") || null };
 }
