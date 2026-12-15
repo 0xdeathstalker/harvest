@@ -35,11 +35,11 @@
 - **Done when:** switching to EUR, INR and GBP changes every amount on the page, and switching back to USD gives exactly today's figures.
 
 ### Phase 3 — records and CSV
-- [ ] `src/record.ts`: `buildRecord` gains `currency`, `fx_rate`, `fx_rate_time_utc`, plus `proceeds`, `cost_basis` and `realised_pnl` in that currency. The USD columns stay, so nothing is lost.
-- [ ] `/api/fill` accepts `currency` and uses phase 1's rate at the swap's block time.
-- [ ] `web/src/lib/csv.ts`: header line "Converted with CoinGecko BTC-implied rates at each swap's time".
-- [ ] Records made before the currency changes keep their own currency; the log shows each row's currency.
-- [ ] Tests: a record in EUR matches USD × rate; a missing rate leaves the converted fields empty with a note.
+- [x] `src/record.ts`: `buildRecord` gains `currency`, `fx_rate_usd_to_currency`, `fx_rate_time_utc`, plus `proceeds_in_currency`, `cost_basis_in_currency` and `realised_pnl_in_currency`. The USD columns stay, so nothing is lost.
+- [x] `/api/fill` accepts `currency` and uses phase 1's rate at the swap's block time.
+- [x] `web/src/lib/csv.ts`: header line "Converted with CoinGecko BTC-implied rates at each swap's time".
+- [x] Records made before the currency changes keep their own currency; the log shows each row in its own currency at its own rate (`recordMoney`), and the total falls back to USD when rows differ.
+- [x] Tests: a record in EUR matches USD × rate; a missing rate leaves the converted fields empty with a note.
 - **Done when:** the user's real harvest, added by signature with EUR selected, shows EUR amounts whose ratio to the USD columns equals the printed rate.
 
 ### Phase 4 — docs
@@ -56,3 +56,4 @@
 - 2026-12-15: approved. `market_chart/range` gives 5-minute BTC points for recent dates and hourly ones back to at least March 2024, so a point within an hour almost always exists; the daily snapshot is only the fallback.
 - 2026-12-15: phase 1 done. `npm test` 24/24, typecheck clean. Live: `/api/fx?currency=eur&ts=<user harvest, 14 Dec 20:28:38 UTC>` gave 0.930753 from the 20:30 point (INR 92.149, GBP 0.778272); 30 Jun 2024 gave EUR 0.933228; unknown currency and bad ts return 400.
 - 2026-12-15: phase 2 done. Headless Chrome at 1440px on `5g1m…dn8E`: harvestable loss −$423,458.48 / −€394,715.39 / −₹39,048,315.15 / −¥68,561,838; table values, prices and losses convert too; switching back to USD gives the same figures exactly. At 390px the page is 390px wide (405 before shortening the wallet button). `npm test`, typecheck and the web build pass; eslint shows the same 3 errors as before this change, none in new code. The quote drawer uses the same formatter but wasn't opened in the check.
+- 2026-12-15: phase 3 done. `npm test` 25/25, typecheck clean. Live `/api/fill` on the user's harvest `55H3…mBz`: EUR rate 0.930753 (20:30 UTC point), proceeds €0.0330595, realised −€0.0000720, both exactly USD × rate; INR 92.148931 likewise; `currency=zzz` returns 400. In headless Chrome with EUR selected, adding the swap by signature shows €0.03 / €0.03 / −€0.00 in the log and a EUR total.

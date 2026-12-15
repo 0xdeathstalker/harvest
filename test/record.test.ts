@@ -82,6 +82,24 @@ test("buildRecord: loss maths, and missing prices leave fields empty with a note
   assert.equal(m.proceeds_usd, null);
   assert.equal(m.realised_pnl_usd, null);
   assert.match(m.notes, /No CoinGecko price for Pnut/);
+  assert.equal(r.currency, "usd");
+  assert.equal(r.realised_pnl_in_currency, -3);
+});
+
+test("buildRecord: amounts in the user's currency at the swap's rate", () => {
+  const fill = { blockTime: 1_797_000_030, inAmount: 100, outAmount: 88.5, feeSol: 0.000005 };
+  const sides = [{ mint: PNUT, symbol: "Pnut", priceUsd: 0.02 }, { mint: MOO, symbol: "MOODENG", priceUsd: 0.0225 }] as const;
+  const e = buildRecord("sig", W, fill, sides[0], sides[1], 0.05, { currency: "eur", rate: 0.9, timeUtc: 1_797_000_000 });
+  assert.equal(e.currency, "eur");
+  assert.ok(Math.abs(e.proceeds_in_currency! - 1.8) < 1e-12);
+  assert.ok(Math.abs(e.cost_basis_in_currency! - 4.5) < 1e-12);
+  assert.ok(Math.abs(e.realised_pnl_in_currency! - -2.7) < 1e-12);
+  assert.equal(e.realised_pnl_usd, -3); // USD columns unchanged
+  assert.equal(e.fx_rate_time_utc, "2026-12-11T14:40:00.000Z");
+  const n = buildRecord("sig", W, fill, sides[0], sides[1], 0.05, { currency: "eur", rate: null, timeUtc: null });
+  assert.equal(n.realised_pnl_in_currency, null);
+  assert.equal(n.realised_pnl_usd, -3);
+  assert.match(n.notes, /No exchange rate to EUR/);
 });
 
 test("csv: quoting, formula-injection guard, header lines", () => {
@@ -94,6 +112,6 @@ test("csv: quoting, formula-injection guard, header lines", () => {
   const lines = out.trimEnd().split("\r\n");
   assert.equal(lines[0], "# Estimate, not tax advice. Check your jurisdiction.");
   assert.equal(lines[1], "# Data by Coingecko API");
-  assert.equal(lines[4], '"a","b"');
-  assert.equal(lines[5], '1,"x"');
+  assert.equal(lines[5], '"a","b"');
+  assert.equal(lines[6], '1,"x"');
 });

@@ -25,7 +25,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { api, fetchRecord, waitForConfirmation, type HarvestRecord, type Loser, type Quote, type Twin } from "@/lib/api"
-import { amount, pct, shortAddress, solscanTx, usd } from "@/lib/format"
+import { amount, pct, recordMoney, shortAddress, solscanTx } from "@/lib/format"
 import { useMoney } from "@/lib/currency"
 import { useIsMobile } from "@/lib/use-is-mobile"
 import { holdPage } from "@/lib/route"
@@ -150,7 +150,7 @@ export function HarvestSheet({
   onRecord: (r: HarvestRecord) => void
   onAnalyseConnected: (wallet: string) => void
 }) {
-  const { money, price } = useMoney()
+  const { money, price, fx } = useMoney()
   const isMobile = useIsMobile()
   const { publicKey, sendTransaction } = useWallet()
   const connected = publicKey?.toBase58() ?? null
@@ -222,7 +222,7 @@ export function HarvestSheet({
       onConfirmed()
       toast.add({ title: "Harvested", description: `${loser.symbol} into ${q.out.symbol}. Building your record…`, type: "success" })
       try {
-        const record = await fetchRecord(signature, connected, { inMint: loser.mint, outMint: twin.mint })
+        const record = await fetchRecord(signature, connected, fx.code, { inMint: loser.mint, outMint: twin.mint })
         onRecord(record)
         setSign({ step: "done", signature, record })
       } catch (e) {
@@ -280,7 +280,7 @@ export function HarvestSheet({
                 <div className="flex w-full justify-between rounded-xl border px-4 py-3 text-sm">
                   <span className="text-muted-foreground">Realised PnL (estimate)</span>
                   <span className={sign.record.realised_pnl_usd != null && sign.record.realised_pnl_usd < 0 ? "font-semibold text-loss tabular-nums" : "font-semibold tabular-nums"}>
-                    {usd(sign.record.realised_pnl_usd, { signed: true })}
+                    {recordMoney(sign.record, sign.record.realised_pnl_usd, { signed: true })}
                   </span>
                 </div>
               )}

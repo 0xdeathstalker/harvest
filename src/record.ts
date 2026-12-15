@@ -77,24 +77,36 @@ export type HarvestRecord = {
   realised_pnl_usd: number | null;
   received_price_usd_coingecko: number | null;
   received_value_usd: number | null;
+  currency: string;
+  fx_rate_usd_to_currency: number | null;
+  fx_rate_time_utc: string | null;
+  proceeds_in_currency: number | null;
+  cost_basis_in_currency: number | null;
+  realised_pnl_in_currency: number | null;
   network_fee_sol: number;
   notes: string;
 };
 
 type Side = { mint: string; symbol: string; priceUsd: number | null };
+// USD to the user's currency at the swap's time (src/fx.ts). Null rate = none found near the swap.
+export type RecordFx = { currency: string; rate: number | null; timeUtc: number | null };
+const NO_FX: RecordFx = { currency: "usd", rate: 1, timeUtc: null };
 
 // Pure: the tax record for one harvest. Missing inputs leave dependent fields null, with a note.
 export function buildRecord(
-  signature: string, wallet: string, fill: Fill, sold: Side, received: Side, avgBuyUsd: number | null,
+  signature: string, wallet: string, fill: Fill, sold: Side, received: Side, avgBuyUsd: number | null, fx: RecordFx = NO_FX,
 ): HarvestRecord {
   const notes: string[] = [];
   if (sold.priceUsd == null) notes.push(`No CoinGecko price for ${sold.symbol} within 1h before the swap`);
   if (received.priceUsd == null) notes.push(`No CoinGecko price for ${received.symbol} within 1h before the swap`);
   if (avgBuyUsd == null) notes.push(`No average buy price for ${sold.symbol} in CoinGecko PnL`);
+  if (fx.rate == null) notes.push(`No exchange rate to ${fx.currency.toUpperCase()} near the swap`);
   notes.push("Cost basis = CoinGecko PnL average buy price");
 
   const proceeds = sold.priceUsd == null ? null : fill.inAmount * sold.priceUsd;
   const costBasis = avgBuyUsd == null ? null : fill.inAmount * avgBuyUsd;
+  const realised = proceeds == null || costBasis == null ? null : proceeds - costBasis;
+  const local = (usd: number | null) => (usd == null || fx.rate == null ? null : usd * fx.rate);
   return {
     date_utc: new Date(fill.blockTime * 1000).toISOString(),
     signature,
@@ -109,9 +121,15 @@ export function buildRecord(
     proceeds_usd: proceeds,
     avg_buy_price_usd_coingecko: avgBuyUsd,
     cost_basis_usd: costBasis,
-    realised_pnl_usd: proceeds == null || costBasis == null ? null : proceeds - costBasis,
+    realised_pnl_usd: realised,
     received_price_usd_coingecko: received.priceUsd,
     received_value_usd: received.priceUsd == null ? null : fill.outAmount * received.priceUsd,
+    currency: fx.currency,
+    fx_rate_usd_to_currency: fx.rate,
+    fx_rate_time_utc: fx.timeUtc == null ? null : new Date(fx.timeUtc * 1000).toISOString(),
+    proceeds_in_currency: local(proceeds),
+    cost_basis_in_currency: local(costBasis),
+    realised_pnl_in_currency: local(realised),
     network_fee_sol: fill.feeSol,
     notes: notes.join("; "),
   };

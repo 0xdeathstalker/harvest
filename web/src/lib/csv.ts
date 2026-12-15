@@ -16,6 +16,7 @@ export function toCsv(records: Record<string, unknown>[], { wallet, generatedAt 
   const header = [
     "# Estimate, not tax advice. Check your jurisdiction.",
     "# Data by Coingecko API",
+    "# *_in_currency columns: USD converted at CoinGecko's BTC-implied exchange rate nearest each swap",
     `# Wallet: ${wallet}`,
     `# Generated: ${generatedAt}`,
   ]

@@ -22,8 +22,13 @@ export function money(v: number | null | undefined, fx: Fx = USD, { signed = fal
   return signed && v > 0 ? `+${s}` : s
 }
 
-// Amounts that stay in US dollars (records made before plan 013 phase 3).
+// Amounts in US dollars whatever the display currency.
 export const usd = (v: number | null | undefined, opts: { signed?: boolean } = {}) => money(v, USD, opts)
+
+// A record's money in the currency it was made in, at its own swap-time rate. Records without a rate show USD.
+export function recordMoney(r: { currency?: string; fx_rate_usd_to_currency?: number | null }, v: number | null | undefined, opts: { signed?: boolean } = {}): string {
+  return r.currency && r.fx_rate_usd_to_currency != null ? money(v, { code: r.currency, perUsd: r.fx_rate_usd_to_currency }, opts) : usd(v, opts)
+}
 
 // Unit prices: small tokens need more decimals ($0.026203), large ones fewer ($57.62).
 export function price(v: number | null | undefined, fx: Fx = USD): string {

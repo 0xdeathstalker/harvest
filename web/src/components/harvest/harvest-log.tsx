@@ -11,7 +11,8 @@ import { Spinner } from "@/components/ui/spinner"
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { fetchRecord, type HarvestRecord } from "@/lib/api"
 import { toCsv } from "@/lib/csv"
-import { amount, solscanTx, usd } from "@/lib/format"
+import { amount, money, recordMoney, solscanTx, usd } from "@/lib/format"
+import { useCurrency } from "@/lib/currency"
 import { useIsMobile } from "@/lib/use-is-mobile"
 import { TokenAvatar } from "./token-avatar"
 
@@ -28,6 +29,7 @@ export function downloadCsv(records: HarvestRecord[]) {
 }
 
 function AddPastSwap({ wallet, onRecord }: { wallet: string; onRecord: (r: HarvestRecord) => void }) {
+  const { fx } = useCurrency()
   const [sig, setSig] = useState("")
   const [state, setState] = useState<{ busy: boolean; error?: string }>({ busy: false })
   const valid = SIGNATURE.test(sig.trim())
@@ -36,7 +38,7 @@ function AddPastSwap({ wallet, onRecord }: { wallet: string; onRecord: (r: Harve
     if (!valid) return
     setState({ busy: true })
     try {
-      onRecord(await fetchRecord(sig.trim(), wallet))
+      onRecord(await fetchRecord(sig.trim(), wallet, fx.code))
       setSig("")
       setState({ busy: false })
     } catch (err) {
@@ -80,7 +82,11 @@ export function HarvestLog({
   onRecord: (r: HarvestRecord) => void
   onDownloaded: () => void
 }) {
-  const total = records.reduce((s, r) => s + (r.realised_pnl_usd ?? 0), 0)
+  // One currency with rates for every row: total in it. Otherwise (currency changed mid-session) in USD.
+  const cur = records[0]?.currency
+  const oneCurrency = records.every((r) => r.currency === cur && r.fx_rate_usd_to_currency != null)
+  const total = records.reduce((s, r) => s + ((oneCurrency ? r.realised_pnl_in_currency : r.realised_pnl_usd) ?? 0), 0)
+  const totalText = oneCurrency && cur ? money(total, { code: cur, perUsd: 1 }, { signed: true }) : usd(total, { signed: true })
   const missing = records.some((r) => r.realised_pnl_usd == null)
   const isMobile = useIsMobile()
   const download = (
@@ -148,10 +154,10 @@ export function HarvestLog({
                         <span className="tabular-nums">{amount(r.received_amount)} {r.received_symbol}</span>
                       </div>
                     </TableCell>
-                    <TableCell className="hidden text-right tabular-nums sm:table-cell">{usd(r.proceeds_usd)}</TableCell>
-                    <TableCell className="hidden text-right tabular-nums sm:table-cell">{usd(r.cost_basis_usd)}</TableCell>
+                    <TableCell className="hidden text-right tabular-nums sm:table-cell">{recordMoney(r, r.proceeds_usd)}</TableCell>
+                    <TableCell className="hidden text-right tabular-nums sm:table-cell">{recordMoney(r, r.cost_basis_usd)}</TableCell>
                     <TableCell className={r.realised_pnl_usd != null && r.realised_pnl_usd < 0 ? "text-right font-medium text-loss tabular-nums" : "text-right font-medium tabular-nums"}>
-                      {usd(r.realised_pnl_usd, { signed: true })}
+                      {recordMoney(r, r.realised_pnl_usd, { signed: true })}
                     </TableCell>
                     <TableCell className="pr-5 text-right">
                       <Button variant="ghost" size="icon-sm" render={<a href={solscanTx(r.signature)} target="_blank" rel="noopener" aria-label="View on Solscan" />} nativeButton={false}>
@@ -165,7 +171,7 @@ export function HarvestLog({
                 <TableRow>
                   <TableCell className="pl-5" colSpan={5}>Total realised (estimate, not tax advice)</TableCell>
                   <TableCell className={total < 0 ? "text-right font-semibold text-loss tabular-nums" : "text-right font-semibold tabular-nums"}>
-                    {usd(total, { signed: true })}
+                    {totalText}
                   </TableCell>
                   <TableCell className="pr-5" />
                 </TableRow>

@@ -134,9 +134,11 @@ export async function handle(req: IncomingMessage, res: ServerResponse) {
       const wallet = q.get("wallet") ?? "";
       let inMint = q.get("inMint") ?? "";
       let outMint = q.get("outMint") ?? "";
+      const currency = (q.get("currency") || "usd").toLowerCase();
       if (!SIGNATURE.test(signature)) return send(400, { error: "Invalid signature" });
       // inMint/outMint are optional: omitted = detect from the transaction (importing a past swap)
       if (![wallet, ...(inMint || outMint ? [inMint, outMint] : [])].every((a) => BASE58_ADDRESS.test(a))) return send(400, { error: "Invalid address" });
+      if (currency !== "usd" && !(await currencies()).some((c) => c.code === currency)) return send(400, { error: "Unsupported currency" });
       const tx = await getTransaction(signature);
       if (!tx) return send(409, { error: "Transaction not found yet; retry shortly" });
       if (!inMint) {
@@ -150,10 +152,11 @@ export async function handle(req: IncomingMessage, res: ServerResponse) {
       } catch (e) {
         return send(422, { error: (e as Error).message });
       }
-      const [inM, outM, inCandles, outCandles, pnl] = await Promise.all([
+      const [inM, outM, inCandles, outCandles, pnl, rate] = await Promise.all([
         tokenMarket(inMint), tokenMarket(outMint),
         minuteCandlesBefore(inMint, fill.blockTime), minuteCandlesBefore(outMint, fill.blockTime),
         walletPnl(wallet),
+        usdTo(currency, fill.blockTime),
       ]);
       const avgBuy = pnl.find((t) => t.mint === inMint)?.avgBuyUsd ?? null;
       const record = buildRecord(
@@ -161,6 +164,7 @@ export async function handle(req: IncomingMessage, res: ServerResponse) {
         { mint: inMint, symbol: inM.symbol, priceUsd: priceAt(inCandles, fill.blockTime) },
         { mint: outMint, symbol: outM.symbol, priceUsd: priceAt(outCandles, fill.blockTime) },
         avgBuy,
+        { currency, rate: rate?.rate ?? null, timeUtc: rate?.timeUtc ?? null },
       );
       return send(200, { record, attribution: "Data by Coingecko API" });
     }

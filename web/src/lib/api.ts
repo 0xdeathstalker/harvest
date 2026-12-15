@@ -76,6 +76,12 @@ export type HarvestRecord = {
   realised_pnl_usd: number | null
   received_price_usd_coingecko: number | null
   received_value_usd: number | null
+  currency: string
+  fx_rate_usd_to_currency: number | null
+  fx_rate_time_utc: string | null
+  proceeds_in_currency: number | null
+  cost_basis_in_currency: number | null
+  realised_pnl_in_currency: number | null
   network_fee_sol: number
   notes: string
 }
@@ -117,8 +123,8 @@ export const api = {
       body: JSON.stringify({ quote, userPublicKey }),
     }),
   txStatus: (signature: string) => call<TxStatus>(`/api/tx-status?${qs({ signature })}`),
-  fill: (signature: string, wallet: string, mints?: { inMint: string; outMint: string }) =>
-    call<{ record: HarvestRecord }>(`/api/fill?${qs({ signature, wallet, ...(mints ?? {}) })}`),
+  fill: (signature: string, wallet: string, currency: string, mints?: { inMint: string; outMint: string }) =>
+    call<{ record: HarvestRecord }>(`/api/fill?${qs({ signature, wallet, currency, ...(mints ?? {}) })}`),
   fx: () => call<FxResponse>("/api/fx"),
 }
 
@@ -137,10 +143,10 @@ export async function waitForConfirmation(signature: string, onStatus?: (s: TxSt
 }
 
 // The RPC may not have a just-confirmed tx for a few seconds (409): retry for up to 60s.
-export async function fetchRecord(signature: string, wallet: string, mints?: { inMint: string; outMint: string }) {
+export async function fetchRecord(signature: string, wallet: string, currency: string, mints?: { inMint: string; outMint: string }) {
   for (let i = 0; i < 12; i++) {
     try {
-      return (await api.fill(signature, wallet, mints)).record
+      return (await api.fill(signature, wallet, currency, mints)).record
     } catch (e) {
       if (!(e instanceof ApiError) || e.status !== 409) throw e
       await sleep(5000)
