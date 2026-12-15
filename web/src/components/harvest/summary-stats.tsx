@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { CalendarIcon } from "lucide-react"
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -21,26 +22,34 @@ function Stat({ label, value, className, children }: { label: React.ReactNode; v
 }
 
 export function SummaryStats({ data, rate, onRate }: { data: LosersResponse; rate: number; onRate: (r: number) => void }) {
+  // Plain text, not type="number": no scroll-wheel changes, and clearing it leaves it empty instead of 0.
+  const [rateText, setRateText] = useState(String(rate))
+  const changeRate = (raw: string) => {
+    const digits = raw.replace(/\D/g, "").replace(/^0+(?=\d)/, "").slice(0, 2)
+    const text = digits && Number(digits) > 60 ? "60" : digits
+    setRateText(text)
+    onRate(text ? Number(text) : 0)
+  }
   const loss = data.harvestableLossUsd // negative
   return (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr]">
       <Stat label="Harvestable loss" value={usd(loss)} className="text-loss sm:text-3xl">
         Held balance × (price − avg buy), {data.losers.length} positions · avg buy per CoinGecko
       </Stat>
-      <Stat label="Estimated tax saved" value={usd(Math.abs(loss) * (rate / 100))}>
+      <Stat label="Estimated tax saved" value={rateText ? usd(Math.abs(loss) * (rate / 100)) : "—"}>
         <div className="flex items-center gap-2">
           At
           <InputGroup className="h-7 w-20">
             <InputGroupInput
-              type="number"
-              min={0}
-              max={60}
-              step={1}
+              type="text"
               inputMode="numeric"
+              pattern="[0-9]*"
+              maxLength={2}
+              autoComplete="off"
               aria-label="Tax rate in percent"
-              className="tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-              value={rate}
-              onChange={(e) => onRate(Math.min(60, Math.max(0, Number(e.target.value) || 0)))}
+              className="tabular-nums"
+              value={rateText}
+              onChange={(e) => changeRate(e.target.value)}
             />
             <InputGroupAddon align="inline-end">
               <InputGroupText>%</InputGroupText>
