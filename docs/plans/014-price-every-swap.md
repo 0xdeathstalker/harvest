@@ -1,6 +1,6 @@
 # 014 — Price every swap in the wallet's history
 
-- **Status:** draft
+- **Status:** in-progress
 - **Owner:** agent
 - **Priority:** 2 of 5. It's the foundation for the gains report (015), and most of its parts already exist.
 - **Why:** today Harvest prices only the swaps it makes, plus any the user adds one at a time by signature. A tax report needs every swap in the tax year: each one is a disposal of one token and an acquisition of another.
@@ -29,10 +29,10 @@
 ## Phases
 
 ### Phase 1 — one swap model, two sources
-- [ ] `src/history.ts` (new): type `Swap = { signature, time, sold: {mint, amount}, received: {mint, amount}, prices, source }`.
-- [ ] Pure `joinTradeRows(rows)`: groups CoinGecko trade rows by `tx_hash` and keeps the net first input and final output, so routed swaps through SOL or USDC become one swap.
-- [ ] `test/history.test.ts`, using the user's real two-row harvest as a fixture: it must become WIF 0.327173 → PENGU 11.567132, matching `fillFromTx` on the same transaction.
-- **Done when:** the fixture test passes, and the two sources agree on the user's three real transactions.
+- [x] `src/history.ts` (new): type `Swap = { signature, time, sold, received, source, anomalous }`, each side `{ mint, amount, priceUsd }`. `swapFromTx` gives the RPC side in the same shape, through `detectSwapMints` and `fillFromTx`.
+- [x] Pure `joinTradeRows(rows)`: groups CoinGecko trade rows by `tx_hash` and nets each token, so routed swaps through SOL or USDC become one swap. The sold and received legs are ranked by USD value so routing dust never wins; anything that doesn't net to one out and one in is returned as skipped.
+- [x] `test/history.test.ts`, using the user's real trade rows as a fixture (`test/fixtures/trades-3W1o.json`): the two-row harvest becomes WIF 0.327173 → PENGU 11.567132.
+- **Done when:** the fixture test passes, and the two sources agree on the user's three real transactions (two swaps and the SOL transfer that funded the wallet).
 
 ### Phase 2 — recent swaps from CoinGecko
 - [ ] Fetch the tax year in 30-day windows, following `cursor` to the end, from newest to oldest. Stop at the first window before CoinGecko's history begins.
@@ -66,3 +66,5 @@
 
 ## Log
 - 2026-12-15: drafted. Wallet trades, transfers and history depth checked live on three wallets.
+- 2026-12-15: approved. Measured before building: CoinGecko wallet trades start at about 17 Nov 2026 20:00 UTC for both test wallets (27.5 days before the check), so it isn't yet clear whether that's a fixed start or a rolling window; the code will treat the later of the two as the boundary. `per_page` goes up to 300; anomalous trades are left out unless `include_anomalous=true`. Both test wallets make 1,000+ transactions every few hours, so the RPC fallback needs hard caps. The user's wallet has three transactions: the SOL transfer that funded it, the WIF buy and the harvest. The Helius RPC accepts batched requests.
+- 2026-12-15: phase 1 done. `npm test` 27/27. Live: over the user's three transactions, `swapFromTx` (RPC) and `joinTradeRows` (CoinGecko) give identical sides, amounts and times for both swaps; the transfer is not a swap on either side.
