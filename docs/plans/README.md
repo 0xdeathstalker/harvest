@@ -26,6 +26,25 @@ Every large change gets a plan here before code is written. That covers new feat
 | 009 | [URLs and the Back button](009-urls-and-back-button.md) | done | 14 Dec |
 | 010 | [Deploy on Vercel](010-deploy-on-vercel.md) | done | 14 Dec |
 | 012 | [Real token-account deposits](012-real-account-deposits.md) | done | 15 Dec |
+| 013 | [Amounts in the user's currency](013-user-currency.md) | draft | gap 1 |
+| 014 | [Price every swap in the wallet's history](014-price-every-swap.md) | draft | gap 2 |
+| 015 | [Tax-year gains report](015-tax-year-gains-report.md) | draft | gap 3 |
+| 016 | [Other chains](016-other-chains.md) | draft | gap 4 |
+| 017 | [Liquidity-pool moves](017-lp-moves.md) | draft | gap 5 |
+
+### Gaps against the target description (plans 013–017)
+
+Target: "Price every swap and LP move at its exact timestamp in the user's currency, across Solana and other chains, and produce a gains report ready for filing."
+
+| Gap | Today | Plan | Builds on |
+|---|---|---|---|
+| User's currency | USD only | 013 | nothing; display layer plus `buildRecord` |
+| Every swap priced | Only harvested or hand-added swaps | 014 | `fillFromTx`, `priceAt`, CoinGecko wallet trades |
+| Filing-ready report | Average buy price, harvests only | 015 | 013, 014 |
+| Other chains | Solana only | 016 | the same CoinGecko wallet endpoints with EVM networks |
+| LP moves | Not handled | 017 | 014, 015; CoinGecko covers only two Solana DEXes |
+
+**Order:** 013, 014, 015, then 016 phases 1–2 (read-only, can run alongside 015), then 017. Plan 008 phase 3 (native SOL as a position) should land before 014, since the history and report must count native SOL.
 
 **Suggested order:**
 1. 006 phases 1–2 (scripts, about 1h)

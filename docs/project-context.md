@@ -175,6 +175,12 @@ All numbers in the demo are live, never illustrative.
   - `gt_score` (0–100) and `gt_score_details`
   - `holders.count` and `holders.distribution_percentage.top_10`
   - Examples: moo-deng scored 51 with 59% held by the top 10; Pnut scored 80 with 72%.
+- **Wallet history and more (checked 15 Dec 2026, for plans 013–017):**
+  - `GET /onchain/networks/solana/wallets/{a}/trades?from&to&cursor` lists a wallet's DEX trades priced at trade time. `from` and `to` are at most 30 days apart, with 100 rows a page. A routed swap comes back as one row per hop with the same `tx_hash`. Both test wallets had nothing before mid-November 2026, although they traded earlier.
+  - `GET /onchain/networks/solana/wallets/{a}/transfers` lists token transfers with a direction. It doesn't cover native SOL.
+  - `GET /onchain/networks/{n}/pools/{p}/liquidity_events` covers only PumpSwap and Meteora DAMM v2 on Solana, from May 2026. Twelve Raydium, Orca and Meteora pools returned 400.
+  - `GET /exchange_rates` lists 97 currencies as BTC rates. `/coins/bitcoin/history` gives a past day's rate in every currency.
+  - Wallet PnL and balances work for EVM wallets (`networks=eth,base`). Mixing Solana and EVM in one call returns 400. `/onchain/networks` lists 222 networks.
 - **Not yet verified:**
   - tokens with no `coingecko_coin_id` get no twin (shown as a note)
   - Jupiter quote and swap API behaviour for long-tail pairs

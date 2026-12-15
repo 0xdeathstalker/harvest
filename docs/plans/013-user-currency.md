@@ -1,0 +1,55 @@
+# 013 — Amounts in the user's currency
+
+- **Status:** draft
+- **Owner:** agent
+- **Priority:** 1 of 5 in the gap list (see the roadmap). Smallest change, no dependencies, and plans 014 and 015 need it.
+- **Why:** every amount in Harvest is in US dollars. Most people file taxes in their own currency, and a tax figure in the wrong currency has to be converted by hand, which is where mistakes creep in. The target description asks for "the user's currency".
+- **Purpose:** the user picks a currency once. Every amount shown, and every amount in the CSV, uses that currency. Each swap is converted at the exchange rate of its own time, not today's rate.
+- **Edge:** tools built on US-dollar APIs usually convert at today's rate, or not at all. Converting each swap at the rate of its own minute, and printing that rate next to it, makes the record easy to check.
+- **Out of scope:**
+  - Official central-bank rates (for example ECB or RBI reference rates). Some tax authorities require them; that's a later option.
+  - Showing wallet balances in crypto units other than the token itself.
+
+## Facts this plan relies on (checked 15 Dec 2026)
+
+- `GET /exchange_rates` returns 97 currencies as BTC rates (for example EUR 41,063.70, USD 44,071.12, INR 4,063,251.09). Dividing two rates gives a cross rate: EUR per USD = 41,063.70 / 44,071.12.
+- `GET /coins/bitcoin/history?date=DD-MM-YYYY` returns `market_data.current_price` in every currency for that day. On 30 Jun 2026 it gave 0.87560 EUR, 94.791 INR and 0.75452 GBP per USD.
+- `GET /coins/bitcoin/market_chart/range?vs_currency=eur&from&to` returned 4 points for a 3-hour window, so rates finer than a day exist for recent dates.
+- These are rates implied by bitcoin's price in each currency, not official rates. They must be labelled that way.
+
+## Phases
+
+### Phase 1 — rates on the server
+- [ ] `src/fx.ts` (new): `usdTo(currency, unixTs)` returns the rate and its source time. It uses the closest `market_chart/range` point within an hour of the swap, falls back to that day's `/coins/bitcoin/history`, and returns null rather than guessing when neither exists.
+- [ ] A pure `crossRate(btcRates, from, to)` for the live rate, from `/exchange_rates`.
+- [ ] Cache: today's rates for a short time, past days indefinitely, through `cgGet`'s existing disk cache.
+- [ ] `GET /api/fx?currency=&ts=` in `src/app.ts`; validate the currency against the list `/exchange_rates` returns.
+- [ ] `test/fx.test.ts`: cross-rate maths, nearest-point choice, the null case, and a currency that isn't in the list.
+- **Done when:** `npm test` passes, and `/api/fx?currency=eur&ts=` for the user's real harvest (14 Dec 2026, 20:28 UTC) returns a rate with its source time.
+
+### Phase 2 — display
+- [ ] `web/src/lib/format.ts`: `usd()` becomes `money(value, currency)` using `Intl.NumberFormat`. Every call site changes.
+- [ ] A currency picker in the header (shadcn `Select`), defaulting to the browser locale's currency when it's in the list, saved in `localStorage`.
+- [ ] Summary cards, the losses table and the quote drawer convert with the live rate. A small "rate: 1 USD = 0.93 EUR (CoinGecko, via BTC)" line sits under the summary.
+- [ ] USD stays the source of truth: conversion only happens on display, so no maths changes.
+- **Done when:** switching to EUR, INR and GBP changes every amount on the page, and switching back to USD gives exactly today's figures.
+
+### Phase 3 — records and CSV
+- [ ] `src/record.ts`: `buildRecord` gains `currency`, `fx_rate`, `fx_rate_time_utc`, plus `proceeds`, `cost_basis` and `realised_pnl` in that currency. The USD columns stay, so nothing is lost.
+- [ ] `/api/fill` accepts `currency` and uses phase 1's rate at the swap's block time.
+- [ ] `web/src/lib/csv.ts`: header line "Converted with CoinGecko BTC-implied rates at each swap's time".
+- [ ] Records made before the currency changes keep their own currency; the log shows each row's currency.
+- [ ] Tests: a record in EUR matches USD × rate; a missing rate leaves the converted fields empty with a note.
+- **Done when:** the user's real harvest, added by signature with EUR selected, shows EUR amounts whose ratio to the USD columns equals the printed rate.
+
+### Phase 4 — docs
+- [ ] README: how currencies work and where the rates come from.
+- [ ] `docs/project-context.md`: the facts above under "Verified API facts".
+- **Done when:** the README describes the source and the label of the rates.
+
+## Risks / open questions
+- Rates implied by bitcoin can differ slightly from official rates. Label them, and keep the USD columns so an accountant can redo the conversion.
+- How finely `market_chart/range` resolves older dates isn't checked yet. Phase 1 must measure it before choosing the fallback rule.
+
+## Log
+- 2026-12-15: drafted after a gap review against the target description. Exchange-rate endpoints checked live.

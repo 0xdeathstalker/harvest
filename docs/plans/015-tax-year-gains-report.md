@@ -1,0 +1,62 @@
+# 015 — Tax-year gains report
+
+- **Status:** draft
+- **Owner:** agent
+- **Priority:** 3 of 5. Needs 014 (every swap, priced) and 013 (the user's currency).
+- **Why:** Harvest's CSV covers only harvested swaps, and its cost is CoinGecko's average buy price, so it's an estimate. A gains report has to match each sale to the purchases it came from, using the method the user's country requires, and list every gain and loss of the year.
+- **Purpose:** for a wallet and a tax year: every disposal with its date, proceeds, matched cost, gain or loss and holding period. Totals by short and long term. An export that an accountant or tax software can import.
+- **Edge:**
+  - The harvest and the report live in one place. The user sees the year's gains, harvests losses against them before 31 December, and the report updates with the harvest included.
+  - Every number links to its transaction and its price source, so the report can be audited line by line. Most tools show a total you have to trust.
+- **Out of scope:**
+  - Filing on the user's behalf, or claiming the report is correct for any specific country without that country's rules being checked.
+  - Income events (staking rewards, airdrops as income). They're listed for review, not taxed.
+  - Wash-sale or anti-avoidance rules. Harvest makes no claims about them (CLAUDE.md non-negotiable 3).
+
+## Facts and constraints
+- Cost methods differ by country, for example first in, first out (FIFO), average cost, or the UK's share pooling with same-day and 30-day rules. Some countries don't allow crypto losses to offset gains at all. Each method must be implemented and checked against official guidance before it's offered.
+- CoinGecko PnL gives an average buy price per token, but not individual purchases. Individual purchases come from 014.
+- Tokens received by transfer have no purchase in the wallet. Today they're flagged "partial basis" (plan 007).
+
+## Phases
+
+### Phase 1 — lots
+- [ ] `src/lots.ts` (new, pure): turns 014's swaps into acquisitions ("lots") and disposals, per token. A swap is both: a disposal of what was sold and an acquisition of what was received, at the received value.
+- [ ] Network fees: add to cost or subtract from proceeds, as a setting per method.
+- [ ] Incoming transfers create lots with **unknown cost**. They're never zero; the user can enter a cost, or link the sending wallet if it's theirs (phase 4).
+- [ ] `test/lots.test.ts`: a buy, a partial sell, a routed swap, a transfer in, a fee.
+- **Done when:** lots for the user's wallet match its real history (one WIF buy, one partial sell, one PENGU acquisition).
+
+### Phase 2 — matching methods
+- [ ] Pure matchers: FIFO, and average cost. Each returns, per disposal, the lots used, the cost and the holding period.
+- [ ] Property tests: total matched quantity equals the quantity sold; costs never go negative; average cost equals CoinGecko's average buy price for a wallet with no transfers (cross-check with plan 008's figures).
+- [ ] Jurisdiction profiles as data (method, fee treatment, long-term threshold, "losses can offset gains": yes or no). Start with one, checked against official guidance, and write the source into the profile.
+- **Done when:** for `FYJh…jVq8`, average-cost realised PnL matches CoinGecko's for tokens without transfers, to the cent, and FIFO differs only where the order of purchases matters.
+
+### Phase 3 — report screen and exports
+- [ ] "Tax report" tab: year, method, currency; totals for gains, losses, net, short and long term; a table of disposals; a list of open issues (unknown costs, unpriced swaps, anomalous trades) that must be resolved first.
+- [ ] Harvests from the current session show in the report immediately.
+- [ ] Exports:
+  - a detailed CSV with one row per matched disposal and links to each transaction
+  - a common tax-software import format; choose one, and test that the software accepts it
+  - a printable summary (browser print to PDF, no new dependency)
+- [ ] Every export carries "Estimate, not tax advice. Check your jurisdiction." until the open-issues list is empty, and says which method and profile were used.
+- **Done when:** the CSV imports without errors into the chosen tax software, and the totals there match Harvest's.
+
+### Phase 4 — the user's other wallets
+- [ ] The user can add more of their own addresses. Transfers between them move lots instead of creating unknown costs.
+- [ ] Addresses stay in the browser, like records do today.
+- **Done when:** a transfer between two of the user's wallets keeps the original purchase cost and date.
+
+### Phase 5 — review
+- [ ] Have someone with tax knowledge in the first profile's country review the method, the profile and a sample report.
+- [ ] Only after that, change the wording from "estimate" to "report", for that profile only.
+- **Done when:** the review is recorded in this plan's log.
+
+## Risks / open questions
+- "Ready for filing" is a strong claim. Without phase 5, the report stays labelled an estimate.
+- Unknown costs from transfers can dominate a wallet's figures. The screen must make them obvious and easy to fix.
+- Which country to support first is the user's decision.
+
+## Log
+- 2026-12-15: drafted after a gap review against the target description.
