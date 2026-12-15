@@ -12,7 +12,8 @@ import { Spinner } from "@/components/ui/spinner"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { api, type Loser, type Twin, type TwinsResponse } from "@/lib/api"
-import { amount, compactAmount, correlationLabel, pct, price, usd } from "@/lib/format"
+import { amount, compactAmount, correlationLabel, pct } from "@/lib/format"
+import { useMoney } from "@/lib/currency"
 import { useIsMobile } from "@/lib/use-is-mobile"
 import { TokenAvatar } from "./token-avatar"
 
@@ -125,6 +126,7 @@ function TwinPanel({ loser, state, onRetry, onHarvest }: { loser: Loser; state: 
 }
 
 export function LoserTable({ losers, onHarvest }: { losers: Loser[]; onHarvest: (loser: Loser, twin: Twin) => void }) {
+  const { money: usd, price } = useMoney()
   const [open, setOpen] = useState<string | null>(null)
   const [twins, setTwins] = useState<Record<string, TwinState>>({})
   const [filter, setFilter] = useState("")

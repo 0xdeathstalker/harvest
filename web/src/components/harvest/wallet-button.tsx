@@ -72,7 +72,7 @@ export function WalletButton({ size = "default" }: { size?: "default" | "lg" }) 
       <>
         <Button size={size} onClick={() => setOpen(true)} disabled={connecting}>
           <WalletIcon data-icon="inline-start" />
-          {connecting ? "Connecting…" : "Connect wallet"}
+          {connecting ? "Connecting…" : <>Connect<span className="hidden sm:inline"> wallet</span></>}
         </Button>
         <WalletPickerDialog open={open} onOpenChange={setOpen} />
       </>

@@ -7,6 +7,7 @@ import App from "./App.tsx"
 import { ThemeProvider } from "@/components/theme-provider.tsx"
 import { Toaster } from "@/components/ui/toast"
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { CurrencyProvider } from "@/lib/currency"
 
 // wallets={[]}: Wallet Standard wallets (Phantom, Solflare, Backpack, ...) are detected automatically.
 createRoot(document.getElementById("root")!).render(
@@ -15,7 +16,9 @@ createRoot(document.getElementById("root")!).render(
       <WalletProvider wallets={[]} autoConnect>
         <TooltipProvider>
           <Toaster>
-            <App />
+            <CurrencyProvider>
+              <App />
+            </CurrencyProvider>
           </Toaster>
         </TooltipProvider>
       </WalletProvider>

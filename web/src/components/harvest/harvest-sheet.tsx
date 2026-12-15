@@ -25,7 +25,8 @@ import { Spinner } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { api, fetchRecord, waitForConfirmation, type HarvestRecord, type Loser, type Quote, type Twin } from "@/lib/api"
-import { amount, pct, price, shortAddress, solscanTx, usd } from "@/lib/format"
+import { amount, pct, shortAddress, solscanTx, usd } from "@/lib/format"
+import { useMoney } from "@/lib/currency"
 import { useIsMobile } from "@/lib/use-is-mobile"
 import { holdPage } from "@/lib/route"
 import { TokenAvatar } from "./token-avatar"
@@ -149,6 +150,7 @@ export function HarvestSheet({
   onRecord: (r: HarvestRecord) => void
   onAnalyseConnected: (wallet: string) => void
 }) {
+  const { money, price } = useMoney()
   const isMobile = useIsMobile()
   const { publicKey, sendTransaction } = useWallet()
   const connected = publicKey?.toBase58() ?? null
@@ -336,11 +338,11 @@ export function HarvestSheet({
               {q && (
                 <>
                   <div className="flex flex-col">
-                    <SwapSide label="You sell" value={usd(q.in.valueUsd)} amt={q.in.amount} symbol={q.in.symbol} />
+                    <SwapSide label="You sell" value={money(q.in.valueUsd)} amt={q.in.amount} symbol={q.in.symbol} />
                     <span className="relative z-10 mx-auto -my-2.5 flex size-7 items-center justify-center rounded-lg border bg-background text-muted-foreground">
                       <ArrowDownIcon className="size-3.5" />
                     </span>
-                    <SwapSide label="You receive (quote)" value={usd(q.out.valueUsd)} amt={q.out.amount} symbol={q.out.symbol} />
+                    <SwapSide label="You receive (quote)" value={money(q.out.valueUsd)} amt={q.out.amount} symbol={q.out.symbol} />
                   </div>
 
                   <Verdict quote={q} />
@@ -348,7 +350,7 @@ export function HarvestSheet({
                   <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2.5 text-sm">
                     <dt className="text-muted-foreground">Realised PnL (estimate)</dt>
                     <dd className={lossEstimate != null && lossEstimate < 0 ? "text-right font-medium text-loss tabular-nums" : "text-right font-medium tabular-nums"}>
-                      {usd(lossEstimate, { signed: true })}
+                      {money(lossEstimate, { signed: true })}
                     </dd>
                     <dt className="text-muted-foreground">Cost basis used</dt>
                     <dd className="text-right font-medium tabular-nums">{price(loser.avgBuyUsd)} avg buy · CoinGecko</dd>

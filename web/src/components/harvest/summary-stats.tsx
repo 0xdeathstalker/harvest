@@ -4,7 +4,8 @@ import { CalendarIcon } from "lucide-react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group"
 import type { LosersResponse } from "@/lib/api"
-import { daysLeftInYear, usd } from "@/lib/format"
+import { daysLeftInYear } from "@/lib/format"
+import { useMoney } from "@/lib/currency"
 import { cn } from "@/lib/utils"
 
 function Stat({ label, value, className, children }: { label: React.ReactNode; value: string; className?: string; children?: React.ReactNode }) {
@@ -30,11 +31,17 @@ export function SummaryStats({ data, rate, onRate }: { data: LosersResponse; rat
     setRateText(text)
     onRate(text ? Number(text) : 0)
   }
+  const { money: usd, fx } = useMoney()
   const loss = data.harvestableLossUsd // negative
   return (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr]">
       <Stat label="Harvestable loss" value={usd(loss)} className="text-loss sm:text-3xl">
         Held balance × (price − avg buy), {data.losers.length} positions · avg buy per CoinGecko
+        {fx.code !== "usd" && (
+          <span>
+            Converted at 1 USD = {fx.perUsd.toLocaleString("en-US", { maximumSignificantDigits: 6 })} {fx.code.toUpperCase()} · CoinGecko, implied by BTC prices
+          </span>
+        )}
       </Stat>
       <Stat label="Estimated tax saved" value={rateText ? usd(Math.abs(loss) * (rate / 100)) : "—"}>
         <div className="flex items-center gap-2">

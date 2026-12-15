@@ -28,10 +28,10 @@
 - **Done when:** `npm test` passes, and `/api/fx?currency=eur&ts=` for the user's real harvest (14 Dec 2026, 20:28 UTC) returns a rate with its source time.
 
 ### Phase 2 — display
-- [ ] `web/src/lib/format.ts`: `usd()` becomes `money(value, currency)` using `Intl.NumberFormat`. Every call site changes.
-- [ ] A currency picker in the header (shadcn `Select`), defaulting to the browser locale's currency when it's in the list, saved in `localStorage`.
-- [ ] Summary cards, the losses table and the quote drawer convert with the live rate. A small "rate: 1 USD = 0.93 EUR (CoinGecko, via BTC)" line sits under the summary.
-- [ ] USD stays the source of truth: conversion only happens on display, so no maths changes.
+- [x] `web/src/lib/format.ts`: `money(value, fx)` and `price(value, fx)` using `Intl.NumberFormat` with each currency's own decimals. `usd()` stays for amounts that are records (harvest log, the drawer's realised figure) until phase 3. Live call sites take formatters from `useMoney()` in `web/src/lib/currency.tsx`.
+- [x] A currency picker in the header (shadcn `Select`, added), saved in `localStorage`. **Changed:** it defaults to USD, not the browser locale's currency: browsers give a region, not a currency, and mapping one to the other needs a table. On phones the wallet button reads "Connect" so the header still fits at 390px.
+- [x] Summary cards, the losses table and the quote drawer convert with the live rate. A small "rate: 1 USD = 0.93 EUR (CoinGecko, via BTC)" line sits under the summary.
+- [x] USD stays the source of truth: conversion only happens on display, so no maths changes.
 - **Done when:** switching to EUR, INR and GBP changes every amount on the page, and switching back to USD gives exactly today's figures.
 
 ### Phase 3 — records and CSV
@@ -55,3 +55,4 @@
 - 2026-12-15: drafted after a gap review against the target description. Exchange-rate endpoints checked live.
 - 2026-12-15: approved. `market_chart/range` gives 5-minute BTC points for recent dates and hourly ones back to at least March 2024, so a point within an hour almost always exists; the daily snapshot is only the fallback.
 - 2026-12-15: phase 1 done. `npm test` 24/24, typecheck clean. Live: `/api/fx?currency=eur&ts=<user harvest, 14 Dec 20:28:38 UTC>` gave 0.930753 from the 20:30 point (INR 92.149, GBP 0.778272); 30 Jun 2024 gave EUR 0.933228; unknown currency and bad ts return 400.
+- 2026-12-15: phase 2 done. Headless Chrome at 1440px on `5g1m…dn8E`: harvestable loss −$423,458.48 / −€394,715.39 / −₹39,048,315.15 / −¥68,561,838; table values, prices and losses convert too; switching back to USD gives the same figures exactly. At 390px the page is 390px wide (405 before shortening the wallet button). `npm test`, typecheck and the web build pass; eslint shows the same 3 errors as before this change, none in new code. The quote drawer uses the same formatter but wasn't opened in the check.

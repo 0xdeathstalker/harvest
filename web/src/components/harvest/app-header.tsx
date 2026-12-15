@@ -4,6 +4,7 @@ import { useTheme } from "@/components/theme-provider"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { linkTo } from "@/lib/route"
+import { CurrencyPicker } from "./currency-picker"
 import { WalletButton } from "./wallet-button"
 
 export function AppHeader() {
@@ -11,7 +12,7 @@ export function AppHeader() {
   const dark = theme !== "light"
   return (
     <header className="border-b">
-      <div className="mx-auto flex h-15 max-w-6xl items-center gap-3 px-4 sm:px-6">
+      <div className="mx-auto flex h-15 max-w-6xl items-center gap-2 px-4 sm:gap-3 sm:px-6">
         <a {...linkTo("/")} className="flex items-center gap-2 font-semibold tracking-tight">
           <span className="flex size-7 items-center justify-center rounded-lg bg-primary text-primary-foreground">
             <SproutIcon className="size-4" />
@@ -23,6 +24,7 @@ export function AppHeader() {
           Solana mainnet
         </Badge>
         <div className="flex-1" />
+        <CurrencyPicker />
         <Button variant="ghost" size="icon" aria-label="Toggle theme" onClick={() => setTheme(dark ? "light" : "dark")}>
           {dark ? <SunIcon /> : <MoonIcon />}
         </Button>

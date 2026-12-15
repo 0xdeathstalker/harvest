@@ -1,18 +1,36 @@
-const usdFmt = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 })
+// Display currency: amounts are kept in USD and converted only here (plan 013).
+export type Fx = { code: string; perUsd: number }
+export const USD: Fx = { code: "usd", perUsd: 1 }
 
-// Money: $1,234.56. Signed adds an explicit + for gains; losses always show a true minus sign.
-export function usd(v: number | null | undefined, { signed = false } = {}): string {
+const fmts = new Map<string, Intl.NumberFormat>()
+const fmt = (code: string, digits?: { min: number; max: number }) => {
+  const key = code + (digits ? `:${digits.min}:${digits.max}` : "")
+  let f = fmts.get(key)
+  if (!f) {
+    // No fraction options = the currency's own (2 for USD and EUR, 0 for JPY).
+    f = new Intl.NumberFormat("en-US", { style: "currency", currency: code, ...(digits && { minimumFractionDigits: digits.min, maximumFractionDigits: digits.max }) })
+    fmts.set(key, f)
+  }
+  return f
+}
+
+// Money: $1,234.56 / €1,149.30. Signed adds an explicit + for gains; losses always show a true minus sign.
+export function money(v: number | null | undefined, fx: Fx = USD, { signed = false } = {}): string {
   if (v == null || !Number.isFinite(v)) return "—"
-  const s = usdFmt.format(Math.abs(v))
+  const s = fmt(fx.code).format(Math.abs(v * fx.perUsd))
   if (v < 0) return `−${s}`
   return signed && v > 0 ? `+${s}` : s
 }
 
+// Amounts that stay in US dollars (records made before plan 013 phase 3).
+export const usd = (v: number | null | undefined, opts: { signed?: boolean } = {}) => money(v, USD, opts)
+
 // Unit prices: small tokens need more decimals ($0.026203), large ones fewer ($57.62).
-export function price(v: number | null | undefined): string {
+export function price(v: number | null | undefined, fx: Fx = USD): string {
   if (v == null || !Number.isFinite(v)) return "—"
-  const digits = v >= 1 ? 2 : v >= 0.01 ? 6 : 8
-  return "$" + v.toLocaleString("en-US", { minimumFractionDigits: Math.min(digits, 2), maximumFractionDigits: digits })
+  const x = v * fx.perUsd
+  const max = x >= 1 ? 2 : x >= 0.01 ? 6 : 8
+  return fmt(fx.code, { min: Math.min(max, 2), max }).format(x)
 }
 
 // Token amounts: 95,318.65 / 1.1564 / 0.00012345.

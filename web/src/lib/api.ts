@@ -80,6 +80,9 @@ export type HarvestRecord = {
   notes: string
 }
 
+export type Currency = { code: string; name: string; unit: string; perUsd: number }
+export type FxResponse = { currencies: Currency[]; source: string }
+
 export class ApiError extends Error {
   status: number
   constructor(status: number, message: string) {
@@ -116,6 +119,7 @@ export const api = {
   txStatus: (signature: string) => call<TxStatus>(`/api/tx-status?${qs({ signature })}`),
   fill: (signature: string, wallet: string, mints?: { inMint: string; outMint: string }) =>
     call<{ record: HarvestRecord }>(`/api/fill?${qs({ signature, wallet, ...(mints ?? {}) })}`),
+  fx: () => call<FxResponse>("/api/fx"),
 }
 
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
