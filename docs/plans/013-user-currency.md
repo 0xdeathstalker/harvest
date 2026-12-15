@@ -1,6 +1,6 @@
 # 013 — Amounts in the user's currency
 
-- **Status:** in-progress
+- **Status:** done
 - **Owner:** agent
 - **Priority:** 1 of 5 in the gap list (see the roadmap). Smallest change, no dependencies, and plans 014 and 015 need it.
 - **Why:** every amount in Harvest is in US dollars. Most people file taxes in their own currency, and a tax figure in the wrong currency has to be converted by hand, which is where mistakes creep in. The target description asks for "the user's currency".
@@ -43,13 +43,13 @@
 - **Done when:** the user's real harvest, added by signature with EUR selected, shows EUR amounts whose ratio to the USD columns equals the printed rate.
 
 ### Phase 4 — docs
-- [ ] README: how currencies work and where the rates come from.
-- [ ] `docs/project-context.md`: the facts above under "Verified API facts".
+- [x] README: how currencies work and where the rates come from.
+- [x] `docs/project-context.md`: the facts above under "Verified API facts".
 - **Done when:** the README describes the source and the label of the rates.
 
 ## Risks / open questions
 - Rates implied by bitcoin can differ slightly from official rates. Label them, and keep the USD columns so an accountant can redo the conversion.
-- How finely `market_chart/range` resolves older dates isn't checked yet. Phase 1 must measure it before choosing the fallback rule.
+- ~~How finely `market_chart/range` resolves older dates.~~ Measured in phase 1: 5-minute recent, hourly older.
 
 ## Log
 - 2026-12-15: drafted after a gap review against the target description. Exchange-rate endpoints checked live.
@@ -57,3 +57,4 @@
 - 2026-12-15: phase 1 done. `npm test` 24/24, typecheck clean. Live: `/api/fx?currency=eur&ts=<user harvest, 14 Dec 20:28:38 UTC>` gave 0.930753 from the 20:30 point (INR 92.149, GBP 0.778272); 30 Jun 2024 gave EUR 0.933228; unknown currency and bad ts return 400.
 - 2026-12-15: phase 2 done. Headless Chrome at 1440px on `5g1m…dn8E`: harvestable loss −$423,458.48 / −€394,715.39 / −₹39,048,315.15 / −¥68,561,838; table values, prices and losses convert too; switching back to USD gives the same figures exactly. At 390px the page is 390px wide (405 before shortening the wallet button). `npm test`, typecheck and the web build pass; eslint shows the same 3 errors as before this change, none in new code. The quote drawer uses the same formatter but wasn't opened in the check.
 - 2026-12-15: phase 3 done. `npm test` 25/25, typecheck clean. Live `/api/fill` on the user's harvest `55H3…mBz`: EUR rate 0.930753 (20:30 UTC point), proceeds €0.0330595, realised −€0.0000720, both exactly USD × rate; INR 92.148931 likewise; `currency=zzz` returns 400. In headless Chrome with EUR selected, adding the swap by signature shows €0.03 / €0.03 / −€0.00 in the log and a EUR total.
+- 2026-12-15: phase 4 done. README and project-context updated. Plan done.

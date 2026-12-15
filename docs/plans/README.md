@@ -26,7 +26,7 @@ Every large change gets a plan here before code is written. That covers new feat
 | 009 | [URLs and the Back button](009-urls-and-back-button.md) | done | 14 Dec |
 | 010 | [Deploy on Vercel](010-deploy-on-vercel.md) | done | 14 Dec |
 | 012 | [Real token-account deposits](012-real-account-deposits.md) | done | 15 Dec |
-| 013 | [Amounts in the user's currency](013-user-currency.md) | draft | gap 1 |
+| 013 | [Amounts in the user's currency](013-user-currency.md) | done | gap 1 |
 | 014 | [Price every swap in the wallet's history](014-price-every-swap.md) | draft | gap 2 |
 | 015 | [Tax-year gains report](015-tax-year-gains-report.md) | draft | gap 3 |
 | 016 | [Other chains](016-other-chains.md) | draft | gap 4 |

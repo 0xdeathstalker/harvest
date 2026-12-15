@@ -179,7 +179,7 @@ All numbers in the demo are live, never illustrative.
   - `GET /onchain/networks/solana/wallets/{a}/trades?from&to&cursor` lists a wallet's DEX trades priced at trade time. `from` and `to` are at most 30 days apart, with 100 rows a page. A routed swap comes back as one row per hop with the same `tx_hash`. Both test wallets had nothing before mid-November 2026, although they traded earlier.
   - `GET /onchain/networks/solana/wallets/{a}/transfers` lists token transfers with a direction. It doesn't cover native SOL.
   - `GET /onchain/networks/{n}/pools/{p}/liquidity_events` covers only PumpSwap and Meteora DAMM v2 on Solana, from May 2026. Twelve Raydium, Orca and Meteora pools returned 400.
-  - `GET /exchange_rates` lists 97 currencies as BTC rates. `/coins/bitcoin/history` gives a past day's rate in every currency.
+  - `GET /exchange_rates` lists 97 currencies as BTC rates. `/coins/bitcoin/history` gives a past day's rate in every currency. `/coins/bitcoin/market_chart/range` over a 2-hour window returns 5-minute points for the last day and hourly points for older dates (checked back to March 2024). Of the 81 fiat currencies, all are valid `Intl.NumberFormat` codes; `vef` and `xdr` are included. Plan 013 uses these.
   - Wallet PnL and balances work for EVM wallets (`networks=eth,base`). Mixing Solana and EVM in one call returns 400. `/onchain/networks` lists 222 networks.
 - **Not yet verified:**
   - tokens with no `coingecko_coin_id` get no twin (shown as a note)

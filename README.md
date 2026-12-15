@@ -52,6 +52,7 @@ Any Node 22 host also works: `npm run build`, then `npm start`.
   - the most-traded pool for each token, ranked by unique traders
   - 30 days of daily closes, used for the return correlation between the loser and each candidate
 - `GET /onchain/networks/solana/pools/{pool}/ohlcv/minute?before_timestamp=`: the market price of both tokens in the minute before each harvest, used for proceeds and received value in the CSV record. If there is no candle within an hour, the field is left empty with a note.
+- `GET /exchange_rates`, `/coins/bitcoin/market_chart/range` and `/coins/bitcoin/history`: amounts in your currency (the picker in the header, 80 fiat currencies). Live figures use today's rate. Each record uses the rate nearest its swap: 5-minute points for recent swaps, hourly for older ones, and that day's rate if neither is within an hour. CoinGecko has no direct fiat rates, so every rate is implied by bitcoin's price in both currencies, and labelled that way. The CSV keeps the USD columns and adds the rate, its time, and proceeds, cost basis and realised PnL in your currency, so an accountant can redo the conversion with official rates.
 
 ## How Solana is used
 
