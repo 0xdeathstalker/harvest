@@ -30,7 +30,7 @@ Every large change gets a plan here before code is written. That covers new feat
 | 014 | [Price every swap in the wallet's history](014-price-every-swap.md) | done | gap 2 |
 | 015 | [Tax-year gains report](015-tax-year-gains-report.md) | in-progress | gap 3 |
 | 016 | [Other chains](016-other-chains.md) | in-progress | gap 4 |
-| 017 | [Liquidity-pool moves](017-lp-moves.md) | draft | gap 5 |
+| 017 | [Liquidity-pool moves](017-lp-moves.md) | in-progress | gap 5 |
 
 ### Gaps against the target description (plans 013–017)
 
