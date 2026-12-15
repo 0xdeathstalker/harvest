@@ -1,8 +1,9 @@
 // Every swap in a wallet's history, priced at its own time (plan 014).
 // Two sources give the same shape: CoinGecko's wallet trades for recent swaps, the Solana RPC for older ones.
 
-import { detectSwapMints, fillFromTx } from "./record.ts";
-import { cgGet } from "./coingecko.ts";
+import { detectSwapMints, fillFromTx, priceAt } from "./record.ts";
+import { cgGet, minuteCandlesBefore } from "./coingecko.ts";
+import { rpc, rpcBatch } from "./solana.ts";
 
 export type Leg = { mint: string; amount: number; priceUsd: number | null };
 export type Swap = {
@@ -160,4 +161,74 @@ export async function coingeckoPage(wallet: string, year: number, c: Extract<Cur
   const reachedUtc = cur?.stage === "cg" ? (cur.page ? Math.min(...swaps.map((s) => s.time), cur.to) : cur.to + 1) : start;
   if (cur?.stage === "cg" && carry.length) cur = { ...cur, carry };
   return { swaps, skipped, next: cur, reachedUtc };
+}
+
+export const RPC_TX_PER_CALL = 40; // transactions read and priced per call: 60 took up to 29 s with a cold cache
+export const MAX_RPC_SCANNED = 20_000; // signatures per history; past this the wallet is a bot
+
+type Sig = { signature: string; blockTime: number | null; err: unknown };
+
+// Pure: which of a page of signatures (newest first) the RPC stage should read. Newer than `cut` is
+// CoinGecko's (or another year's); older than `start` ends the history; failed transactions moved
+// nothing. Stops once `room` transactions are picked or `scanLeft` signatures are looked at.
+export function pickSignatures(sigs: Sig[], cut: number, start: number, room: number, scanLeft: number) {
+  const picked: string[] = [];
+  let i = 0;
+  for (; i < sigs.length && picked.length < room && i < scanLeft; i++) {
+    const s = sigs[i];
+    if (s.blockTime == null || s.blockTime >= cut || s.err) continue;
+    if (s.blockTime < start) return { picked, scanned: i, last: sigs[i - 1]?.signature, reached: start, done: true };
+    picked.push(s.signature);
+  }
+  return { picked, scanned: i, last: sigs[i - 1]?.signature, reached: sigs[i - 1]?.blockTime ?? cut, done: false };
+}
+
+const priceLeg = async (leg: Leg, time: number): Promise<Leg> => ({ ...leg, priceUsd: priceAt(await minuteCandlesBefore(leg.mint, time), time) });
+
+// Older swaps from the Solana RPC: page back through the wallet's signatures, read each transaction
+// like a harvest record, and price both sides from the 1-minute candle before it.
+export async function rpcPage(wallet: string, year: number, c: Extract<Cursor, { stage: "rpc" }>, now: number): Promise<HistoryPage> {
+  const { start, end } = yearRange(year, now);
+  const cut = Math.min(coingeckoFrom(now), end + 1);
+  if (cut <= start) return { swaps: [], skipped: [], next: null, reachedUtc: start }; // CoinGecko covered the whole year
+  const picked: string[] = [];
+  let before = c.before, scanned = c.scanned, reached = cut, done = false;
+  while (picked.length < RPC_TX_PER_CALL && !done && scanned < MAX_RPC_SCANNED) {
+    const sigs: Sig[] = await rpc("getSignaturesForAddress", [wallet, { limit: 1000, ...(before && { before }) }]);
+    if (!sigs.length) { done = true; reached = start; break; }
+    const p = pickSignatures(sigs, cut, start, RPC_TX_PER_CALL - picked.length, MAX_RPC_SCANNED - scanned);
+    picked.push(...p.picked);
+    scanned += p.scanned;
+    before = p.last ?? before;
+    reached = Math.min(reached, p.reached);
+    done = p.done;
+  }
+
+  const swaps: Swap[] = [];
+  const skipped: string[] = [];
+  for (let i = 0; i < picked.length; i += 20) {
+    const batch = picked.slice(i, i + 20);
+    const txs = await rpcBatch(batch.map((s) => ({ method: "getTransaction", params: [s, { encoding: "jsonParsed", maxSupportedTransactionVersion: 1 }] })));
+    batch.forEach((s, j) => {
+      const swap = swapFromTx(txs[j], wallet, s);
+      if (swap) swaps.push(swap);
+      else skipped.push(s);
+    });
+  }
+  for (let i = 0; i < swaps.length; i += 8) {
+    await Promise.all(swaps.slice(i, i + 8).map(async (s) => {
+      [s.sold, s.received] = await Promise.all([priceLeg(s.sold, s.time), priceLeg(s.received, s.time)]);
+    }));
+  }
+
+  if (done) return { swaps, skipped, next: null, reachedUtc: start };
+  if (scanned >= MAX_RPC_SCANNED)
+    return { swaps, skipped, next: null, reachedUtc: reached, note: `Stopped after reading ${MAX_RPC_SCANNED.toLocaleString("en-US")} transactions: this wallet trades like a bot. Swaps before ${new Date(reached * 1000).toISOString().slice(0, 16)} UTC aren't included.` };
+  return { swaps, skipped, next: { stage: "rpc", before, scanned }, reachedUtc: reached };
+}
+
+// One step of a wallet's history for a tax year: CoinGecko first, then the RPC. Start with `cursor` null.
+export function historyPage(wallet: string, year: number, cursor: Cursor | null, now = Date.now() / 1000): Promise<HistoryPage> {
+  const c = cursor ?? { stage: "cg" as const, to: yearRange(year, now).end, pages: 0 };
+  return c.stage === "cg" ? coingeckoPage(wallet, year, c, now) : rpcPage(wallet, year, c, now);
 }

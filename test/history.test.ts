@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { coingeckoPage, joinTradeRows, type TradeRow } from "../src/history.ts";
+import { coingeckoPage, joinTradeRows, pickSignatures, type TradeRow } from "../src/history.ts";
 import { WSOL } from "../src/record.ts";
 
 const WIF = "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm";
@@ -52,4 +52,15 @@ test("coingeckoPage: a transaction split across pages is carried, never recorded
   } finally {
     globalThis.fetch = real;
   }
+});
+
+test("pickSignatures: skips CoinGecko's range and failures, stops at the year's start or when full", () => {
+  const s = (signature: string, blockTime: number, err: unknown = null) => ({ signature, blockTime, err });
+  const sigs = [s("new", 500), s("a", 400), s("failed", 350, { InstructionError: 1 }), s("b", 300), s("c", 200), s("lastYear", 50)];
+  // cut 450: "new" is CoinGecko's; start 100: "lastYear" ends the history
+  assert.deepEqual(pickSignatures(sigs, 450, 100, 10, 1000), { picked: ["a", "b", "c"], scanned: 5, last: "c", reached: 100, done: true });
+  // room for 2: stops after "b", resumes before it next time
+  assert.deepEqual(pickSignatures(sigs, 450, 100, 2, 1000), { picked: ["a", "b"], scanned: 4, last: "b", reached: 300, done: false });
+  // scan limit reached before the year's start
+  assert.deepEqual(pickSignatures(sigs, 450, 100, 10, 2), { picked: ["a"], scanned: 2, last: "a", reached: 400, done: false });
 });

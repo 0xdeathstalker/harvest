@@ -43,11 +43,12 @@
 - [x] **Found and fixed while checking:** `detectSwapMints` (`src/record.ts`) rejected token-for-token swaps where the wallet also paid a small SOL tip on top of the fee, which bots and fast routes do. One token out and one in is now the swap; the SOL change beside it is a tip. Only transactions it used to reject are affected, so earlier records don't change.
 
 ### Phase 3 — older swaps from the Solana RPC
-- [ ] Page `getSignaturesForAddress` back to 1 January of the tax year, skipping signatures already covered by phase 2.
-- [ ] Run each transaction through `detectSwapMints` and `fillFromTx`. Skip anything that isn't a one-in, one-out swap, and list it as "not a swap" so nothing silently disappears.
-- [ ] Price both sides with `priceAt` on 1-minute candles from each token's most-traded pool (the pool rule from plan 001).
-- [ ] Keep RPC use within the Helius plan's limits: batch requests, and stop with a resumable cursor.
-- **Done when:** for `FYJh…jVq8`, the swap count per token roughly matches the buy and sell counts in CoinGecko PnL, and every difference is listed with a reason.
+- [x] Page `getSignaturesForAddress` back to 1 January of the tax year, skipping signatures already covered by phase 2 and failed transactions (`pickSignatures`, pure and tested).
+- [x] Run each transaction through `detectSwapMints` and `fillFromTx` (`swapFromTx`). Anything that isn't a one-in, one-out swap is returned in `skipped`, so nothing silently disappears.
+- [x] Price both sides with `priceAt` on 1-minute candles from each token's most-traded pool (the pool rule from plan 001).
+- [x] Keep RPC use within the Helius plan's limits: batches of 20 (`rpcBatch`, which backs off on 429), 40 transactions per call, a resumable cursor, and a stop with a note after 20,000 signatures.
+- [x] **Found and fixed:** Solana now has version 1 transactions, and asking for at most version 0 makes the RPC refuse them. `getTransaction` (also used by `/api/fill`) and the history now ask for version 1; they parse the same way.
+- **Done when:** for a wallet with swaps before CoinGecko's history (**changed** from `FYJh…jVq8`, a bot with 1,000+ transactions every few hours, which only reaches the cap), the swap count per token roughly matches the buy and sell counts in CoinGecko PnL, and every difference is listed with a reason.
 
 ### Phase 4 — the history screen and export
 - [ ] `GET /api/history?wallet=&year=&cursor=`, streaming progress.
@@ -70,3 +71,9 @@
 - 2026-12-15: approved. Measured before building: CoinGecko wallet trades start at about 17 Nov 2026 20:00 UTC for both test wallets (27.5 days before the check), so it isn't yet clear whether that's a fixed start or a rolling window; the code will treat the later of the two as the boundary. `per_page` goes up to 300; anomalous trades are left out unless `include_anomalous=true`. Both test wallets make 1,000+ transactions every few hours, so the RPC fallback needs hard caps. The user's wallet has three transactions: the SOL transfer that funded it, the WIF buy and the harvest. The Helius RPC accepts batched requests.
 - 2026-12-15: phase 1 done. `npm test` 27/27. Live: over the user's three transactions, `swapFromTx` (RPC) and `joinTradeRows` (CoinGecko) give identical sides, amounts and times for both swaps; the transfer is not a swap on either side.
 - 2026-12-15: phase 2 done. `npm test` 29/29 (new: split-page carry with a stubbed fetch; the tip case, which failed before the fix). Live: the user's wallet gives 2 swaps, nothing skipped. `FYJh…jVq8`: three calls of 8 pages took 9–11 s each and gave about 2,200 swaps per call, with no duplicates and no unpriced legs. A sample of 15 matched the RPC 0/15 before the fix: 9 were rejected as "not a swap" (tips), and SOL legs differed slightly. After it, 25 of 25 random swaps matched: token amounts exactly, SOL legs within 0.2%, because the RPC reading counts the wallet's own tips (for example 3.000183867 SOL against CoinGecko's pool amount of 3).
+- 2026-12-15: phase 3 done. `npm test` 30/30. Live on `RXAL…eTwa` (a trader of MEW with 154 transactions since 18 Sep 2026), whole year in 3 calls (1 s, 12–29 s, 18–22 s): 80 swaps (25 CoinGecko, 55 RPC), 42 skipped, 2 unpriced (no candle within an hour), no duplicates. Against CoinGecko PnL's per-token counts:
+  - MEW 18/4, HIGGS 2/1, STONK 4/0, AI 3/1, FIRECAT 35/11 buys/sells: identical.
+  - SOL 24/58 there, 11/31 here: CoinGecko counts each hop routed through SOL; the history nets them.
+  - USDT 1/2 there, 6/24 here: 30 real USDT ↔ FIRECAT swaps, each priced at about $1 per USDT; CoinGecko PnL doesn't count a stablecoin as sold when it only paid for a token, while the FIRECAT side of the same swaps matches exactly. USDC 1/9 there, 1/8 here.
+  - USD1 and JUP: one sale each there, none here. No transaction in the wallet's own signatures moves either token (all 42 skipped ones are one-sided transfers), so these two are unexplained; recorded, not guessed.
+  - The user's wallet: 2 swaps from CoinGecko, and the RPC stage finds nothing older (its only other transaction is the funding transfer, newer than the boundary). A cold-cache call of 60 transactions took 29 s, so calls now read 40.
