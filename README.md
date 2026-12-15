@@ -6,6 +6,8 @@ Built for the [Long Tail hackathon](https://superteam.fun/earn/hackathon/long-ta
 
 **Live app:** https://harvest-eight-eta.vercel.app · [try it with the public wallet from the screenshots](https://harvest-eight-eta.vercel.app/w/5g1mPDQMYUc7ic4DwaSGHkvgdykbFZsjiswR8eKfdn8E), no wallet connection needed.
 
+**Demo video (2:42):** https://youtu.be/RO2pel5xmGg
+
 > Estimate, not tax advice. Check your jurisdiction.
 
 ## Setup

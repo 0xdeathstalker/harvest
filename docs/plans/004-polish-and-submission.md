@@ -33,7 +33,7 @@
   - "How Solana is used" (updated with the swap)
   - 2–4 screenshots or GIFs
   - live link
-- [ ] Demo video, 3 minutes or less. Script:
+- [x] Demo video, 3 minutes or less: https://youtu.be/RO2pel5xmGg (unlisted, 2:42; made under plan 011). Script:
   1. the problem (15 seconds)
   2. paste wallet, see the harvestable loss
   3. twin with correlation
@@ -61,3 +61,4 @@
 
 ## Log
 - 2026-12-13: plan drafted.
+- 2026-12-15: demo video published unlisted at https://youtu.be/RO2pel5xmGg. YouTube's oEmbed returns 200 without signing in. Linked from the README.
